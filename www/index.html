@@ -7,8 +7,29 @@
 <meta name="color-scheme" content="light">
 <title>TUS MIERDAS</title>
 <link rel="stylesheet" href="css/app.css">
+<script>try{if(sessionStorage.getItem('tm_in')==='1')document.documentElement.className='no-cover'}catch(e){}</script>
 </head>
 <body>
+<div id="cover" role="dialog" aria-modal="true" aria-label="TUS MIERDAS">
+  <div class="cv-circle">
+    <svg width="206" height="206" viewBox="0 0 100 100" role="img" aria-label="La mierdecita, mascota de la app">
+      <g stroke="#22262E" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M12 84 C12 72 28 66 50 66 C72 66 88 72 88 84 C88 93 72 97 50 97 C28 97 12 93 12 84 Z" fill="#E3C7A3"/>
+        <path d="M22 67 C22 56 36 51 50 51 C64 51 78 56 78 67 C78 71 66 74 50 74 C34 74 22 71 22 67 Z" fill="#E3C7A3"/>
+        <path d="M50 12 C56 20 62 26 60 39 L40 39 C38 28 46 22 50 12 Z" fill="#E3C7A3"/>
+        <path d="M33 52 C33 43 41 39 50 39 C59 39 67 43 67 52 C67 56 59 58 50 58 C41 58 33 56 33 52 Z" fill="#E3C7A3"/>
+      </g>
+      <path d="M35 82 H45 A5 5 0 0 1 35 82 Z M55 82 H65 A5 5 0 0 1 55 82 Z" fill="#FCFCFA" stroke="#22262E" stroke-width="2.4" stroke-linejoin="round"/>
+      <circle cx="40" cy="84" r="1.9" fill="#22262E"/><circle cx="60" cy="84" r="1.9" fill="#22262E"/>
+      <path d="M43 91 Q51 92 58 88" fill="none" stroke="#22262E" stroke-width="2.6" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <div class="cv-text">
+    <div class="cv-title">Tus<br>mierdas</div>
+    <div class="cv-sub">todo lo tuyo en un sitio.<br>nadie más lo quiere.</div>
+  </div>
+  <button type="button" id="cover-go" class="cv-btn">Entrar</button>
+</div>
 <div id="app">
   <header id="head">
     <div class="mascot-row">

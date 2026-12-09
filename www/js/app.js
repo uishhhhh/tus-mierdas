@@ -694,3 +694,19 @@ render();
 if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname !== 'localhost') {
   navigator.serviceWorker.register('sw.js').catch(() => { /* sin SW: la app funciona igual con red */ });
 }
+
+/* ---------- portada: solo al abrir la app desde cero ---------- */
+(function cover() {
+  const cv = document.getElementById('cover'), app = document.getElementById('app');
+  if (!cv) return;
+  if (document.documentElement.classList.contains('no-cover')) { cv.remove(); return; }
+  app.setAttribute('inert', '');
+  const go = document.getElementById('cover-go');
+  go.focus();
+  go.addEventListener('click', () => {
+    try { sessionStorage.setItem('tm_in', '1'); } catch { /* sin sessionStorage: saldrá de nuevo al recargar */ }
+    app.removeAttribute('inert');
+    cv.classList.add('out');
+    setTimeout(() => cv.remove(), 300);
+  });
+})();

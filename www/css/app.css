@@ -167,3 +167,15 @@ body[data-view="settings"] #head h1{font-size:min(15vw,56px)}
 .src a{color:inherit}
 .wrow.today:not(.sel){background:none;margin:0;padding:0;border-radius:0}
 .wrow.sel,.wrow.today.sel{background:var(--accent-soft);border-radius:14px;margin:0 -8px;padding:0 8px;width:calc(100% + 16px)}
+
+/* portada */
+#cover{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(64px + env(safe-area-inset-top)) 28px calc(40px + env(safe-area-inset-bottom));text-align:center;background-color:#D9D5EC;background-image:linear-gradient(90deg,#D9D5EC 0 25%,#D2E0D0 25% 50%,#EAD9A8 50% 75%,#C9D8E4 75% 100%);transition:opacity .25s ease,transform .25s ease}
+#cover.out{opacity:0;transform:scale(1.03);pointer-events:none}
+html.no-cover #cover{display:none}
+.cv-circle{width:min(272px,70vw);aspect-ratio:1;border-radius:50%;background:var(--card);border:3px solid var(--ink);box-shadow:0 6px 0 rgba(34,38,46,.2);display:flex;align-items:center;justify-content:center}
+.cv-circle svg{width:76%;height:auto}
+.cv-title{font-family:var(--head);font-weight:800;font-size:min(18vw,70px);line-height:.92;letter-spacing:-.01em}
+.cv-sub{margin-top:14px;font-family:var(--serif);font-style:italic;font-size:24px;line-height:1.15}
+.cv-btn{width:100%;max-width:340px;height:58px;background:var(--accent);border:2px solid var(--ink);border-radius:18px;box-shadow:0 4px 0 rgba(34,38,46,.25);font-family:var(--head);font-weight:800;font-size:22px}
+.cv-btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(34,38,46,.25)}
+@media (prefers-reduced-motion:reduce){#cover{transition:none}}
