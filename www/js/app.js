@@ -90,8 +90,25 @@ let showSettings = false;
 const TITLES = { cal: 'Calendario', super: 'Súper', likes: 'Me gustan', wx: 'Tiempo' };
 
 function setHead(title, sub) {
-  $('#title').textContent = title;
+  $('#title').replaceChildren(h('span', {}, title));
   $('#sub').textContent = sub || '';
+}
+
+const FRASES = {
+  cal: ['Hoy toca sobrevivir.', 'Agenda al día. Tú, no tanto.', 'Respira. Ya casi.', 'Lo importante, primero.'],
+  super: ['Si no está en la lista, no existe.', 'Otra vez sin leche, seguro.', 'Compra lo justo. Sí, lo justo.', 'Que no se te olvide el pan.'],
+  likes: ['Cosas que merecen la pena.', 'Apunta antes de que se te olvide.', 'Tu gusto, tu problema.', 'Esto es lo bueno.'],
+  wx: ['Mira por la ventana, anda.', 'El paraguas no es opcional.', 'Previsión: lo que toque.', 'Abrígate, por si acaso.'],
+  settings: ['Aquí se toca lo serio.', 'No rompas nada.', 'Claves privadas: no las enseñes.']
+};
+let fraseKey = '', fraseTxt = '';
+function setBubble(k) {
+  if (k !== fraseKey) {
+    fraseKey = k;
+    const l = FRASES[k];
+    fraseTxt = l[Math.floor(Math.random() * l.length)];
+  }
+  $('#bubble').textContent = fraseTxt;
 }
 
 function render() {
@@ -100,6 +117,9 @@ function render() {
     else b.removeAttribute('aria-current');
   });
   $('#gear').setAttribute('aria-pressed', showSettings ? 'true' : 'false');
+  const vk = showSettings ? 'settings' : view;
+  document.body.dataset.view = vk;
+  setBubble(vk);
   if (showSettings) return renderSettings();
   ({ cal: renderCal, super: renderSuper, likes: renderLikes, wx: renderWx })[view]();
   // al entrar en una pestaña con datos remotos, se refrescan si están viejos
@@ -222,7 +242,7 @@ function dayLabel(d) {
 
 function renderCal() {
   const sel = cal.sel;
-  setHead('Calendario', `${cap(MESES[sel.getMonth()])} ${sel.getFullYear()}`);
+  setHead('Hoy', `${cap(MESES[sel.getMonth()])} ${sel.getFullYear()}`);
   const nodes = [];
 
   if (!(settings().ics || '').trim()) {
@@ -251,7 +271,7 @@ function renderCal() {
     const d = addDays(monday, i);
     week.append(h('button', {
       type: 'button',
-      class: 'day' + (sameDay(d, today) ? ' today' : ''),
+      class: 'day' + (sameDay(d, today) ? ' today' : '') + ((d.getDay() === 0 || d.getDay() === 6) ? ' we' : ''),
       'aria-pressed': sameDay(d, sel) ? 'true' : 'false',
       'aria-label': `${DIAS[d.getDay()]} ${d.getDate()}`,
       onclick: () => { cal.sel = d; renderCal(); }
@@ -262,7 +282,7 @@ function renderCal() {
   if (cal.loading) nodes.push(h('div', { class: 'muted small' }, 'Actualizando…'));
   if (cal.error) nodes.push(h('div', { class: 'note err' }, cal.error + (cal.events ? ' Te enseño lo último que descargué.' : '')));
 
-  nodes.push(h('div', { class: 'label' }, dayLabel(sel)));
+  nodes.push(h('div', { class: 'divider' }, h('b', {}, dayLabel(sel)), h('i', {})));
 
   if (!cal.events) {
     if (!cal.loading && !cal.error) nodes.push(h('div', { class: 'muted' }, 'Cargando tu calendario…'));
@@ -272,12 +292,18 @@ function renderCal() {
       .filter(e => e.s < b && e.e > a)
       .sort((x, y) => (y.ad - x.ad) || (x.s - y.s));
     if (!list.length) nodes.push(h('div', { class: 'muted' }, 'Nada este día. Disfrútalo mientras dure.'));
+    const nowD = new Date();
+    const isToday = sameDay(sel, nowD);
+    const nextEv = isToday ? list.find(e => !e.ad && e.e > nowD) : null;
     for (const ev of list) {
-      nodes.push(h('div', { class: 'ev' },
+      const past = isToday && !ev.ad && ev.e <= nowD;
+      const meta = [durText(ev), ev.l].filter(Boolean).join(' · ');
+      nodes.push(h('div', { class: 'ev' + (past ? ' past' : '') + (ev === nextEv ? ' next' : '') },
         h('time', {}, ev.ad ? 'Día' : hhmm(ev.s)),
-        h('div', {},
+        h('div', { class: 'body' },
           h('div', { class: 't' }, ev.t),
-          h('div', { class: 'm' }, [durText(ev), ev.l].filter(Boolean).join(' · ')))));
+          meta ? h('div', { class: 'm' }, meta) : null),
+        ev === nextEv ? h('div', { class: 'tag' }, 'siguiente') : null));
     }
     if (cal.at) nodes.push(h('div', { class: 'muted small' }, `Calendario actualizado ${ago(cal.at)}`));
   }
@@ -305,15 +331,17 @@ function renderSuper() {
   const nodes = [h('div', { class: 'addrow' }, input, h('button', { type: 'button', 'aria-label': 'Añadir', onclick: add }, '+'))];
   const sorted = [...superItems.filter(i => !i.done), ...superItems.filter(i => i.done)];
   if (!sorted.length) nodes.push(h('div', { class: 'muted' }, 'No falta nada. Sospechoso.'));
+  const lst = h('div', { class: 'list' });
   for (const it of sorted) {
-    nodes.push(h('div', { class: 'item' + (it.done ? ' done' : '') },
+    lst.append(h('div', { class: 'item' + (it.done ? ' done' : '') },
       h('button', { type: 'button', class: 'toggle', 'aria-pressed': it.done ? 'true' : 'false', onclick: () => { it.done = !it.done; saveSuper(); renderSuper(); } },
         h('span', { class: 'box', 'aria-hidden': 'true' }, it.done ? '✓' : ''),
         h('span', { class: 'txt' }, it.text)),
       h('button', { type: 'button', class: 'x', 'aria-label': `Borrar ${it.text}`, onclick: () => { superItems = superItems.filter(x => x.id !== it.id); saveSuper(); renderSuper(); } }, '✕')));
   }
+  if (sorted.length) nodes.push(lst);
   if (done) {
-    nodes.push(h('button', { type: 'button', class: 'btn', onclick: () => { superItems = superItems.filter(i => !i.done); saveSuper(); renderSuper(); } }, 'Borrar las cogidas'));
+    nodes.push(h('div', { class: 'right' }, h('button', { type: 'button', class: 'btn', onclick: () => { superItems = superItems.filter(i => !i.done); saveSuper(); renderSuper(); } }, 'Borrar las cogidas')));
   }
   main.replaceChildren(...nodes);
 }
@@ -325,9 +353,9 @@ const saveLikes = () => store.set('likes', likes);
 const lk = { cat: 'Todo', q: '' };
 
 function renderLikes() {
-  setHead('Me gustan', 'Cosas que no quieres olvidar');
+  setHead('Gustos', 'Cosas que no quieres olvidar');
   const search = h('input', { type: 'search', class: 'field', placeholder: 'Buscar…', 'aria-label': 'Buscar', value: lk.q, autocomplete: 'off' });
-  const listBox = h('div', { style: 'display:flex;flex-direction:column;gap:10px' });
+  const listBox = h('div', { class: 'notes' });
   const fill = () => {
     const q = lk.q.trim().toLowerCase();
     const items = likes
@@ -340,14 +368,14 @@ function renderLikes() {
           h('div', { class: 'n' }, n.title),
           n.text ? h('div', { class: 'd' }, n.text) : null))
       : [h('div', { class: 'muted' }, likes.length ? 'Nada con ese filtro.' : 'Todavía no hay nada. Qué soso.')]));
+    listBox.append(h('div', { class: 'addcard' }, h('button', { type: 'button', 'aria-label': 'Nueva nota', onclick: () => openNote(null) }, '+')));
   };
   search.addEventListener('input', () => { lk.q = search.value; fill(); });
 
   const chips = h('div', { class: 'chips' }, ['Todo', ...CATS].map(c =>
     h('button', { type: 'button', class: 'chip', 'aria-pressed': lk.cat === c ? 'true' : 'false', onclick: () => { lk.cat = c; renderLikes(); } }, c)));
 
-  main.replaceChildren(search, chips, listBox,
-    h('button', { type: 'button', class: 'btn primary', onclick: () => openNote(null) }, '+ Nueva nota'));
+  main.replaceChildren(search, chips, listBox);
   fill();
 }
 
@@ -460,8 +488,29 @@ function dayName(f) {
 }
 const deg = v => v == null ? '–' : `${v}°`;
 
+const SVGNS = 'http://www.w3.org/2000/svg';
+function svg(tag, attrs, ...kids) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+  e.append(...kids);
+  return e;
+}
+function wxIcon(cielo) {
+  const t = (cielo || '').toLowerCase();
+  const a = { width: 26, height: 26, viewBox: '0 0 24 24', fill: 'none', stroke: '#22262E', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', role: 'img', 'aria-label': cielo || 'Tiempo' };
+  if (/lluv|llovizna|chubasc|tormenta/.test(t)) return svg('svg', a, svg('path', { d: 'M7 15h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7 6.5 4.3 4.3 0 0 0 7 15z' }), svg('path', { d: 'M8 18.5l-1 2.5M12 18.5l-1 2.5M16 18.5l-1 2.5' }));
+  if (/nieve/.test(t)) return svg('svg', a, svg('path', { d: 'M7 15h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7 6.5 4.3 4.3 0 0 0 7 15z' }), svg('path', { d: 'M8 19h.01M12 20h.01M16 19h.01' }));
+  if (/nub|cubierto|niebla|bruma/.test(t)) return svg('svg', a, svg('path', { d: 'M7 18h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7 9.5 4.3 4.3 0 0 0 7 18z' }));
+  return svg('svg', a, svg('circle', { cx: 12, cy: 12, r: 4 }), svg('path', { d: 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4' }));
+}
+function cloudFace() {
+  const e = svg('svg', { width: 118, height: 92, viewBox: '0 0 120 90', role: 'img', 'aria-label': 'Una nube con cara de pasar de todo' });
+  e.innerHTML = '<path d="M28 70 C14 70 8 56 18 48 C16 34 30 26 42 32 C48 18 72 16 80 32 C96 28 108 44 98 56 C108 62 102 70 90 70 Z" fill="#E6EEF5" stroke="#22262E" stroke-width="3" stroke-linejoin="round"/><path d="M40 49 H52 A6 6 0 0 1 40 49 Z" fill="#FCFCFA" stroke="#22262E" stroke-width="2.5" stroke-linejoin="round"/><path d="M68 49 H80 A6 6 0 0 1 68 49 Z" fill="#FCFCFA" stroke="#22262E" stroke-width="2.5" stroke-linejoin="round"/><circle cx="46" cy="51.5" r="2.2" fill="#22262E"/><circle cx="74" cy="51.5" r="2.2" fill="#22262E"/><path d="M53 61 Q60 58 67 61" fill="none" stroke="#22262E" stroke-width="3" stroke-linecap="round"/>';
+  return e;
+}
+
 function renderWx() {
-  setHead('Tiempo', 'Próximos 7 días · AEMET');
+  setHead('Tiempo', 'Próximos 7 días');
   const seg = h('div', { class: 'seg' }, Object.entries(TOWNS).map(([k, t]) =>
     h('button', { type: 'button', 'aria-pressed': wx.town === k ? 'true' : 'false', onclick: () => { wx.town = k; store.set('town', k); wx.error = ''; renderWx(); refreshWx(false); } }, t.name)));
   const nodes = [seg];
@@ -477,20 +526,28 @@ function renderWx() {
 
   if (data && data.dias.length) {
     const hoy = data.dias[0];
+    const mins = data.dias.map(d => d.min).filter(v => v != null), maxs = data.dias.map(d => d.max).filter(v => v != null);
+    const lo = Math.min(...mins), hi = Math.max(...maxs), span = Math.max(1, hi - lo);
     nodes.push(h('div', { class: 'now' },
-      h('div', {}, h('div', { class: 'k' }, `Hoy · ${TOWNS[wx.town].name}`), h('div', { class: 'big' }, deg(hoy.max))),
+      cloudFace(),
       h('div', { class: 'r' },
-        h('div', { class: 's' }, hoy.cielo),
-        hoy.prob != null ? h('div', { class: 'm' }, `Lluvia ${hoy.prob}%`) : null,
-        h('div', { class: 'm' }, `mín ${deg(hoy.min)} · máx ${deg(hoy.max)}`))));
-    for (const d of data.dias.slice(1)) {
-      nodes.push(h('div', { class: 'wrow' },
-        h('b', { class: 'd' }, dayName(d.f)),
-        h('span', { class: 's' }, d.cielo),
-        h('span', { class: 'p' }, d.prob != null ? `${d.prob}%` : ''),
-        h('b', { class: 't' }, `${deg(d.min)} / ${deg(d.max)}`)));
-    }
-    nodes.push(h('div', { class: 'muted small' }, `Fuente: AEMET · actualizado ${ago(data.at)}`));
+        h('div', { class: 'big' }, deg(hoy.max)),
+        h('div', { class: 's' }, hoy.cielo + (hoy.prob != null ? ` · lluvia ${hoy.prob}%` : '')),
+        h('div', { class: 'm' }, `mín ${deg(hoy.min)} · máx ${deg(hoy.max)} · ${TOWNS[wx.town].name}`))));
+    const wl = h('div', { class: 'wlist' });
+    data.dias.forEach((d, i) => {
+      const l = d.min == null ? 0 : ((d.min - lo) / span) * 100;
+      const w = d.min == null || d.max == null ? 30 : Math.max(12, ((d.max - d.min) / span) * 100);
+      const fill = h('div', { class: 'fill' });
+      fill.style.left = Math.min(l, 100 - w) + '%'; fill.style.width = w + '%';
+      wl.append(h('div', { class: 'wrow' + (i === 0 ? ' today' : '') },
+        h('div', { class: 'd' }, i === 0 ? 'Hoy' : DIAS3[new Date(d.f + 'T12:00:00').getDay()]),
+        wxIcon(d.cielo),
+        h('div', { class: 'track', title: d.cielo }, fill),
+        h('div', { class: 't' }, `${deg(d.min)} / ${deg(d.max)}`)));
+    });
+    nodes.push(wl);
+    nodes.push(h('div', { class: 'src' }, `Fuente: AEMET · actualizado ${ago(data.at)}`));
   } else if (!wx.loading && !wx.error) {
     nodes.push(h('div', { class: 'muted' }, 'Cargando el tiempo…'));
   }

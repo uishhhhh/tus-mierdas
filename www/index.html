@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#F4F0E8">
+<meta name="theme-color" content="#D9D5EC">
 <meta name="color-scheme" content="light">
 <title>TUS MIERDAS</title>
 <link rel="stylesheet" href="css/app.css">
@@ -11,20 +11,44 @@
 <body>
 <div id="app">
   <header id="head">
-    <div class="head-text">
-      <h1 id="title">Calendario</h1>
-      <p id="sub"></p>
+    <div class="mascot-row">
+      <svg class="mascot" width="58" height="58" viewBox="0 0 100 100" role="img" aria-label="La mierdecita, mascota de la app">
+        <g stroke="#22262E" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M12 84 C12 72 28 66 50 66 C72 66 88 72 88 84 C88 93 72 97 50 97 C28 97 12 93 12 84 Z" fill="#E3C7A3"/>
+          <path d="M22 67 C22 56 36 51 50 51 C64 51 78 56 78 67 C78 71 66 74 50 74 C34 74 22 71 22 67 Z" fill="#E3C7A3"/>
+          <path d="M50 12 C56 20 62 26 60 39 L40 39 C38 28 46 22 50 12 Z" fill="#E3C7A3"/>
+          <path d="M33 52 C33 43 41 39 50 39 C59 39 67 43 67 52 C67 56 59 58 50 58 C41 58 33 56 33 52 Z" fill="#E3C7A3"/>
+        </g>
+        <path d="M35 82 H45 A5 5 0 0 1 35 82 Z M55 82 H65 A5 5 0 0 1 55 82 Z" fill="#FCFCFA" stroke="#22262E" stroke-width="2.4" stroke-linejoin="round"/>
+        <circle cx="40" cy="84" r="1.9" fill="#22262E"/><circle cx="60" cy="84" r="1.9" fill="#22262E"/>
+        <path d="M43 91 Q51 92 58 88" fill="none" stroke="#22262E" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <div class="bubble"><span class="tail" aria-hidden="true"></span><p id="bubble"></p></div>
     </div>
-    <button type="button" id="gear" class="icon-btn" aria-label="Ajustes">
-      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
-    </button>
+    <div class="title-row">
+      <div class="head-text">
+        <h1 id="title"><span>Hoy</span></h1>
+        <p id="sub"></p>
+      </div>
+      <button type="button" id="gear" class="icon-btn" aria-label="Ajustes">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
+      </button>
+    </div>
   </header>
   <main id="main"></main>
   <nav id="nav" aria-label="Secciones">
-    <button type="button" data-view="cal">Calendario</button>
-    <button type="button" data-view="super">Súper</button>
-    <button type="button" data-view="likes">Me gustan</button>
-    <button type="button" data-view="wx">Tiempo</button>
+    <button type="button" data-view="cal">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>
+      <span>Hoy</span></button>
+    <button type="button" data-view="super">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h3l2.4 11h9.6l2-8H7"/><circle cx="10" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/></svg>
+      <span>Súper</span></button>
+    <button type="button" data-view="likes">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
+      <span>Gustos</span></button>
+    <button type="button" data-view="wx">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7 9.5 4.3 4.3 0 0 0 7 18z"/></svg>
+      <span>Tiempo</span></button>
   </nav>
 </div>
 
