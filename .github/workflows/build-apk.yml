@@ -30,9 +30,20 @@ jobs:
 
       - name: Compilar APK de depuracion
         working-directory: android
+        shell: bash
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --stacktrace 2>&1 | tee ../build.log
+
+      - name: Publicar el error como anotacion
+        if: failure()
+        shell: bash
+        run: |
+          msg=$(grep -n -A30 "What went wrong" build.log | head -80 || true)
+          if [ -z "$msg" ]; then msg=$(tail -60 build.log); fi
+          msg="${msg//'%'/'%25'}"
+          msg="${msg//$'\n'/'%0A'}"
+          echo "::error title=Gradle::${msg}"
 
       - uses: actions/upload-artifact@v4
         with:
