@@ -179,3 +179,4 @@ html.no-cover #cover{display:none}
 .cv-btn{width:100%;max-width:340px;height:58px;background:var(--accent);border:2px solid var(--ink);border-radius:18px;box-shadow:0 4px 0 rgba(34,38,46,.25);font-family:var(--head);font-weight:800;font-size:22px}
 .cv-btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(34,38,46,.25)}
 @media (prefers-reduced-motion:reduce){#cover{transition:none}}
+.hr .dn{font-size:10px;font-weight:600;letter-spacing:.06em;color:var(--muted);height:12px;line-height:12px}

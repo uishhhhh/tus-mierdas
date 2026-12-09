@@ -569,27 +569,38 @@ function renderWx() {
         h('div', { class: 'big' }, deg(hoy.max)),
         h('div', { class: 's' }, hoy.cielo + (hoy.prob != null ? ` · lluvia ${hoy.prob}%` : '')),
         h('div', { class: 'm' }, `mín ${deg(hoy.min)} · máx ${deg(hoy.max)} · ${TOWNS[wx.town].name}`))));
-    const selDay = data.dias.some(d => d.f === wx.day) ? wx.day : data.dias[0].f;
+    const selDay = data.dias.some(d => d.f === wx.day) ? wx.day : null;
     const wl = h('div', { class: 'wlist' });
     data.dias.forEach((d, i) => {
       const l = d.min == null ? 0 : ((d.min - lo) / span) * 100;
       const w = d.min == null || d.max == null ? 30 : Math.max(12, ((d.max - d.min) / span) * 100);
       const fill = h('div', { class: 'fill' });
       fill.style.left = Math.min(l, 100 - w) + '%'; fill.style.width = w + '%';
-      wl.append(h('button', { type: 'button', class: 'wrow' + (i === 0 ? ' today' : '') + (d.f === selDay ? ' sel' : ''), 'aria-pressed': d.f === selDay ? 'true' : 'false', 'aria-label': 'Ver horas del ' + dayName(d.f), onclick: () => { wx.day = d.f; renderWx(); } },
+      wl.append(h('button', { type: 'button', class: 'wrow' + (i === 0 ? ' today' : '') + (d.f === selDay ? ' sel' : ''), 'aria-pressed': d.f === selDay ? 'true' : 'false', 'aria-label': 'Ver horas del ' + dayName(d.f), onclick: () => { wx.day = wx.day === d.f ? null : d.f; renderWx(); } },
         h('div', { class: 'd' }, i === 0 ? 'Hoy' : DIAS3[new Date(d.f + 'T12:00:00').getDay()]),
         wxIcon(d.cielo),
         h('div', { class: 'track', title: d.cielo }, fill),
         h('div', { class: 't' }, `${deg(d.min)} / ${deg(d.max)}`)));
     });
-    nodes.push(wl);
-    const hrs = data.horas && data.horas[selDay];
-    if (hrs && hrs.length) {
-      const nowH = new Date(), esHoy = selDay === dayISO(nowH);
-      const lista = esHoy ? hrs.filter(x => Number(x.h) >= nowH.getHours()) : hrs;
-      nodes.push(h('div', { class: 'divider' }, h('b', {}, `Por horas · ${dayName(selDay)}`), h('i', {})));
-      nodes.push(h('div', { class: 'hours', role: 'list' }, lista.map(x => h('div', { class: 'hr', role: 'listitem' },
-        h('div', { class: 'k' }, x.h + 'h'), wxIcon(x.c), h('b', {}, deg(x.t)), h('div', { class: 'p' }, x.p != null ? x.p + '%' : '')))));
+    const hourCard = x => h('div', { class: 'hr', role: 'listitem' },
+      h('div', { class: 'dn' }, x.dn || ''), h('div', { class: 'k' }, x.h + 'h'), wxIcon(x.c), h('b', {}, deg(x.t)), h('div', { class: 'p' }, x.p != null ? x.p + '%' : ''));
+    const withDn = list => list.map((x, i) => ({ ...x, dn: (i === 0 || x.h === '00') ? DIAS3[new Date(x.f + 'T12:00:00').getDay()].toUpperCase() : '' }));
+    if (!data.horas) nodes.push(wl);
+    if (data.horas) {
+      const flat = data.dias.flatMap(d => (data.horas[d.f] || []).map(x => ({ ...x, f: d.f })));
+      const nowH = new Date(), hoyF = dayISO(nowH);
+      const i0 = flat.findIndex(x => x.f === hoyF && Number(x.h) >= nowH.getHours());
+      const next24 = i0 >= 0 ? flat.slice(i0, i0 + 24) : [];
+      if (next24.length) {
+        nodes.push(h('div', { class: 'divider' }, h('b', {}, 'Próximas 24 h'), h('i', {})));
+        nodes.push(h('div', { class: 'hours', role: 'list', 'aria-label': 'Próximas 24 horas' }, withDn(next24).map(hourCard)));
+      }
+      nodes.push(wl);
+      const hrs = selDay && data.horas[selDay] ? data.horas[selDay].map(x => ({ ...x, f: selDay })) : null;
+      if (hrs && hrs.length) {
+        nodes.push(h('div', { class: 'divider' }, h('b', {}, `Horas · ${dayName(selDay)}`), h('i', {})));
+        nodes.push(h('div', { class: 'hours', role: 'list' }, withDn(hrs).map(hourCard)));
+      }
     }
     nodes.push(h('div', { class: 'src' }, `Días: ${data.src || 'AEMET'}${data.horasSrc ? ' · Horas: ' + data.horasSrc : ''} · actualizado ${ago(data.at)}`));
     if (data.src === 'Open-Meteo' || data.horasSrc) nodes.push(h('div', { class: 'src' }, 'Datos de ', h('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Open-Meteo.com'), ' (CC BY 4.0)'));
