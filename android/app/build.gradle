@@ -16,6 +16,19 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        debug {
+            // Firma fija (si existe): permite instalar cada APK encima del anterior.
+            def ks = file("${rootDir}/tm.keystore")
+            if (ks.exists()) {
+                storeFile ks
+                storeType "pkcs12"
+                storePassword System.getenv("TM_KS_PASS")
+                keyAlias "tm"
+                keyPassword System.getenv("TM_KS_PASS")
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false

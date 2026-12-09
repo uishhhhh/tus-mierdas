@@ -4,6 +4,12 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - 'android/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/build-apk.yml'
 
 jobs:
   build:
@@ -28,9 +34,18 @@ jobs:
       - run: npm ci
       - run: npx cap sync android
 
+      - name: Preparar firma fija (si hay secreto)
+        shell: bash
+        env:
+          KS_B64: ${{ secrets.TM_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > android/tm.keystore; echo "Firma fija activada"; else echo "Sin secreto: firma de depuracion normal"; fi
+
       - name: Compilar APK de depuracion
         working-directory: android
         shell: bash
+        env:
+          TM_KS_PASS: ${{ secrets.TM_KS_PASS }}
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace 2>&1 | tee ../build.log

@@ -3,7 +3,8 @@
   "appName": "TUS MIERDAS",
   "webDir": "www",
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "url": "https://uishhhhh.github.io/tus-mierdas/"
   },
   "plugins": {
     "CapacitorHttp": {

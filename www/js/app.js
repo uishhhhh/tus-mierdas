@@ -532,3 +532,8 @@ function renderSettings() {
 
 /* ---------- arranque ---------- */
 render();
+
+/* ---------- copia local para uso sin internet ---------- */
+if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname !== 'localhost') {
+  navigator.serviceWorker.register('sw.js').catch(() => { /* sin SW: la app funciona igual con red */ });
+}
