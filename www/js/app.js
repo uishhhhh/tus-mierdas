@@ -1,0 +1,510 @@
+import ICAL from './ical.min.js';
+
+/* ---------- utilidades ---------- */
+const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const DIAS = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const DIAS3 = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const INICIALES = ['D','L','M','X','J','V','S'];
+const pad = n => String(n).padStart(2, '0');
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const day0 = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+const mondayOf = d => addDays(day0(d), -((d.getDay() + 6) % 7));
+const hhmm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+function ago(ts) {
+  const m = Math.round((Date.now() - ts) / 60000);
+  if (m < 1) return 'hace un momento';
+  if (m < 60) return `hace ${m} min`;
+  const h = Math.round(m / 60);
+  if (h < 48) return `hace ${h} h`;
+  return `hace ${Math.round(h / 24)} días`;
+}
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('tm_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('tm_' + k, JSON.stringify(v)); } catch { /* sin espacio: se ignora */ } }
+};
+
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === false || v == null) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid == null || kid === false) continue;
+    el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+
+async function http(url, opts = {}, ms = 25000) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  try { return await fetch(url, { ...opts, signal: ctl.signal }); }
+  finally { clearTimeout(t); }
+}
+
+async function readText(res) {
+  const buf = await res.arrayBuffer();
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+  catch { return new TextDecoder('iso-8859-15').decode(buf); }
+}
+
+const settings = () => store.get('settings', { ics: '', key: '' });
+
+/* ---------- estado general ---------- */
+const $ = s => document.querySelector(s);
+const main = $('#main');
+let view = store.get('view', 'cal');
+let showSettings = false;
+
+const TITLES = { cal: 'Calendario', super: 'Súper', likes: 'Me gustan', wx: 'Tiempo' };
+
+function setHead(title, sub) {
+  $('#title').textContent = title;
+  $('#sub').textContent = sub || '';
+}
+
+function render() {
+  document.querySelectorAll('#nav button').forEach(b => {
+    if (!showSettings && b.dataset.view === view) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+  $('#gear').setAttribute('aria-pressed', showSettings ? 'true' : 'false');
+  if (showSettings) return renderSettings();
+  ({ cal: renderCal, super: renderSuper, likes: renderLikes, wx: renderWx })[view]();
+  // al entrar en una pestaña con datos remotos, se refrescan si están viejos
+  if (view === 'cal' && !cal.loading && (settings().ics || '').trim() && Date.now() - cal.at > 15 * 60000) refreshCal();
+  if (view === 'wx' && !wx.loading) refreshWx(false);
+}
+
+document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => {
+  view = b.dataset.view; showSettings = false; store.set('view', view); render();
+}));
+$('#gear').addEventListener('click', () => { showSettings = !showSettings; render(); });
+
+/* ---------- CALENDARIO (Google Calendar por iCal) ---------- */
+const cal = { sel: day0(new Date()), week: 0, events: null, at: 0, loading: false, error: '' };
+
+(function loadCalCache() {
+  const c = store.get('calcache', null);
+  if (c && Array.isArray(c.events)) {
+    cal.events = c.events.map(e => ({ ...e, s: new Date(e.s), e: new Date(e.e) }));
+    cal.at = c.at || 0;
+  }
+})();
+
+function parseICS(text) {
+  const root = new ICAL.Component(ICAL.parse(text));
+  for (const vtz of root.getAllSubcomponents('vtimezone')) {
+    try {
+      const tzid = vtz.getFirstPropertyValue('tzid');
+      if (tzid && !ICAL.TimezoneService.has(tzid)) {
+        ICAL.TimezoneService.register(tzid, new ICAL.Timezone({ component: vtz, tzid }));
+      }
+    } catch { /* zona rara: se ignora */ }
+  }
+
+  const winStart = addDays(day0(new Date()), -14);
+  const winEnd = addDays(day0(new Date()), 75);
+  const masters = new Map();
+  const exceptions = [];
+  const out = [];
+
+  for (const ve of root.getAllSubcomponents('vevent')) {
+    if (ve.getFirstPropertyValue('status') === 'CANCELLED') continue;
+    const ev = new ICAL.Event(ve);
+    if (ev.isRecurrenceException()) exceptions.push(ev);
+    else masters.set(ev.uid, ev);
+  }
+  for (const ex of exceptions) {
+    const m = masters.get(ex.uid);
+    if (m) m.relateException(ex);
+    else masters.set(ex.uid + '|' + ex.recurrenceId.toString(), ex);
+  }
+
+  const push = (item, start, end) => {
+    const s = start.toJSDate();
+    let e = end ? end.toJSDate() : s;
+    if (e <= s) e = new Date(s.getTime() + (start.isDate ? 86400000 : 0));
+    if (e < winStart || s > winEnd) return;
+    out.push({ s, e, ad: !!start.isDate, t: item.summary || '(sin título)', l: item.location || '' });
+  };
+
+  for (const ev of masters.values()) {
+    try {
+      if (ev.isRecurring()) {
+        const it = ev.iterator();
+        for (let i = 0; i < 5000; i++) {
+          const next = it.next();
+          if (!next) break;
+          const d = ev.getOccurrenceDetails(next);
+          if (d.startDate.toJSDate() > winEnd) break;
+          push(d.item, d.startDate, d.endDate);
+        }
+      } else {
+        push(ev, ev.startDate, ev.endDate);
+      }
+    } catch { /* un evento roto no tumba el resto */ }
+  }
+  return out.sort((a, b) => a.s - b.s);
+}
+
+async function refreshCal() {
+  const url = (settings().ics || '').trim().replace(/^webcal:/i, 'https:');
+  if (!url) return;
+  cal.loading = true; cal.error = '';
+  if (view === 'cal' && !showSettings) renderCal();
+  try {
+    const res = await http(url);
+    if (!res.ok) throw new Error(`Google respondió ${res.status}. ¿La dirección iCal sigue siendo válida?`);
+    const text = await readText(res);
+    if (!text.includes('BEGIN:VCALENDAR')) throw new Error('Esa dirección no devuelve un calendario iCal.');
+    cal.events = parseICS(text);
+    cal.at = Date.now();
+    store.set('calcache', { at: cal.at, events: cal.events.map(e => ({ ...e, s: +e.s, e: +e.e })) });
+  } catch (err) {
+    cal.error = err && err.message && !/fetch|abort|network/i.test(err.message)
+      ? err.message
+      : 'No se pudo conectar con Google Calendar.';
+  }
+  cal.loading = false;
+  if (view === 'cal' && !showSettings) renderCal();
+}
+
+function durText(ev) {
+  if (ev.ad) {
+    const days = Math.round((ev.e - ev.s) / 86400000);
+    return days > 1 ? `Todo el día · ${days} días` : 'Todo el día';
+  }
+  const min = Math.round((ev.e - ev.s) / 60000);
+  if (min <= 0) return '';
+  const hh = Math.floor(min / 60), mm = min % 60;
+  return [hh ? `${hh} h` : '', mm ? `${mm} min` : ''].filter(Boolean).join(' ');
+}
+
+function dayLabel(d) {
+  const today = day0(new Date());
+  const name = `${DIAS[d.getDay()].slice(0, 3).toUpperCase()} ${d.getDate()}`;
+  if (sameDay(d, today)) return `Hoy · ${name}`;
+  if (sameDay(d, addDays(today, 1))) return `Mañana · ${name}`;
+  return `${name} ${MESES[d.getMonth()].slice(0, 3).toUpperCase()}`;
+}
+
+function renderCal() {
+  const sel = cal.sel;
+  setHead('Calendario', `${cap(MESES[sel.getMonth()])} ${sel.getFullYear()}`);
+  const nodes = [];
+
+  if (!(settings().ics || '').trim()) {
+    nodes.push(h('div', { class: 'note' },
+      'Aún no has conectado tu Google Calendar. Ve a Ajustes (arriba a la derecha) y pega la dirección secreta en formato iCal.'));
+    main.replaceChildren(...nodes);
+    return;
+  }
+
+  const monday = addDays(mondayOf(new Date()), cal.week * 7);
+  const sunday = addDays(monday, 6);
+  const range = monday.getMonth() === sunday.getMonth()
+    ? `${monday.getDate()} – ${sunday.getDate()} ${MESES[sunday.getMonth()].slice(0, 3)}`
+    : `${monday.getDate()} ${MESES[monday.getMonth()].slice(0, 3)} – ${sunday.getDate()} ${MESES[sunday.getMonth()].slice(0, 3)}`;
+
+  nodes.push(h('div', { class: 'weekbar' },
+    h('button', { type: 'button', 'aria-label': 'Semana anterior', onclick: () => { cal.week--; cal.sel = addDays(monday, -7 + ((cal.sel.getDay() + 6) % 7)); renderCal(); } }, '‹'),
+    h('div', { class: 'range' }, range),
+    h('button', { type: 'button', 'aria-label': 'Semana siguiente', onclick: () => { cal.week++; cal.sel = addDays(monday, 7 + ((cal.sel.getDay() + 6) % 7)); renderCal(); } }, '›'),
+    h('button', { type: 'button', onclick: () => { cal.week = 0; cal.sel = day0(new Date()); renderCal(); } }, 'Hoy')
+  ));
+
+  const today = day0(new Date());
+  const week = h('div', { class: 'week' });
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(monday, i);
+    week.append(h('button', {
+      type: 'button',
+      class: 'day' + (sameDay(d, today) ? ' today' : ''),
+      'aria-pressed': sameDay(d, sel) ? 'true' : 'false',
+      'aria-label': `${DIAS[d.getDay()]} ${d.getDate()}`,
+      onclick: () => { cal.sel = d; renderCal(); }
+    }, h('span', {}, INICIALES[d.getDay()]), h('b', {}, d.getDate())));
+  }
+  nodes.push(week);
+
+  if (cal.loading) nodes.push(h('div', { class: 'muted small' }, 'Actualizando…'));
+  if (cal.error) nodes.push(h('div', { class: 'note err' }, cal.error + (cal.events ? ' Te enseño lo último que descargué.' : '')));
+
+  nodes.push(h('div', { class: 'label' }, dayLabel(sel)));
+
+  if (!cal.events) {
+    if (!cal.loading && !cal.error) nodes.push(h('div', { class: 'muted' }, 'Cargando tu calendario…'));
+  } else {
+    const a = day0(sel), b = addDays(a, 1);
+    const list = cal.events
+      .filter(e => e.s < b && e.e > a)
+      .sort((x, y) => (y.ad - x.ad) || (x.s - y.s));
+    if (!list.length) nodes.push(h('div', { class: 'muted' }, 'Nada este día. Disfrútalo mientras dure.'));
+    for (const ev of list) {
+      nodes.push(h('div', { class: 'ev' },
+        h('time', {}, ev.ad ? 'Día' : hhmm(ev.s)),
+        h('div', {},
+          h('div', { class: 't' }, ev.t),
+          h('div', { class: 'm' }, [durText(ev), ev.l].filter(Boolean).join(' · ')))));
+    }
+    if (cal.at) nodes.push(h('div', { class: 'muted small' }, `Calendario actualizado ${ago(cal.at)}`));
+  }
+  nodes.push(h('button', { type: 'button', class: 'btn', disabled: cal.loading, onclick: refreshCal }, 'Actualizar'));
+  main.replaceChildren(...nodes);
+}
+
+/* ---------- SÚPER ---------- */
+let superItems = store.get('super', []);
+const saveSuper = () => store.set('super', superItems);
+
+function renderSuper() {
+  const done = superItems.filter(i => i.done).length;
+  setHead('Súper', superItems.length ? `${done} de ${superItems.length} cogidas` : 'Lista vacía');
+  const input = h('input', { type: 'text', placeholder: 'Añadir al súper…', 'aria-label': 'Añadir al súper', autocomplete: 'off', enterkeyhint: 'done' });
+  const add = () => {
+    const text = input.value.trim();
+    if (!text) return;
+    superItems.push({ id: uid(), text, done: false });
+    saveSuper(); renderSuper();
+    $('#main input')?.focus();
+  };
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+
+  const nodes = [h('div', { class: 'addrow' }, input, h('button', { type: 'button', 'aria-label': 'Añadir', onclick: add }, '+'))];
+  const sorted = [...superItems.filter(i => !i.done), ...superItems.filter(i => i.done)];
+  if (!sorted.length) nodes.push(h('div', { class: 'muted' }, 'No falta nada. Sospechoso.'));
+  for (const it of sorted) {
+    nodes.push(h('div', { class: 'item' + (it.done ? ' done' : '') },
+      h('button', { type: 'button', class: 'toggle', 'aria-pressed': it.done ? 'true' : 'false', onclick: () => { it.done = !it.done; saveSuper(); renderSuper(); } },
+        h('span', { class: 'box', 'aria-hidden': 'true' }, it.done ? '✓' : ''),
+        h('span', { class: 'txt' }, it.text)),
+      h('button', { type: 'button', class: 'x', 'aria-label': `Borrar ${it.text}`, onclick: () => { superItems = superItems.filter(x => x.id !== it.id); saveSuper(); renderSuper(); } }, '✕')));
+  }
+  if (done) {
+    nodes.push(h('button', { type: 'button', class: 'btn', onclick: () => { superItems = superItems.filter(i => !i.done); saveSuper(); renderSuper(); } }, 'Borrar las cogidas'));
+  }
+  main.replaceChildren(...nodes);
+}
+
+/* ---------- ME GUSTAN ---------- */
+const CATS = ['Pelis', 'Libros', 'Sitios', 'Música', 'Otros'];
+let likes = store.get('likes', []);
+const saveLikes = () => store.set('likes', likes);
+const lk = { cat: 'Todo', q: '' };
+
+function renderLikes() {
+  setHead('Me gustan', 'Cosas que no quieres olvidar');
+  const search = h('input', { type: 'search', class: 'field', placeholder: 'Buscar…', 'aria-label': 'Buscar', value: lk.q, autocomplete: 'off' });
+  const listBox = h('div', { style: 'display:flex;flex-direction:column;gap:10px' });
+  const fill = () => {
+    const q = lk.q.trim().toLowerCase();
+    const items = likes
+      .filter(n => lk.cat === 'Todo' || n.cat === lk.cat)
+      .filter(n => !q || (n.title + ' ' + n.text).toLowerCase().includes(q))
+      .sort((a, b) => b.at - a.at);
+    listBox.replaceChildren(...(items.length
+      ? items.map(n => h('button', { type: 'button', class: 'like', onclick: () => openNote(n) },
+          h('div', { class: 'c' }, n.cat),
+          h('div', { class: 'n' }, n.title),
+          n.text ? h('div', { class: 'd' }, n.text) : null))
+      : [h('div', { class: 'muted' }, likes.length ? 'Nada con ese filtro.' : 'Todavía no hay nada. Qué soso.')]));
+  };
+  search.addEventListener('input', () => { lk.q = search.value; fill(); });
+
+  const chips = h('div', { class: 'chips' }, ['Todo', ...CATS].map(c =>
+    h('button', { type: 'button', class: 'chip', 'aria-pressed': lk.cat === c ? 'true' : 'false', onclick: () => { lk.cat = c; renderLikes(); } }, c)));
+
+  main.replaceChildren(search, chips, listBox,
+    h('button', { type: 'button', class: 'btn primary', onclick: () => openNote(null) }, '+ Nueva nota'));
+  fill();
+}
+
+const dlg = $('#dlg');
+let editing = null;
+$('#dlg-cat').append(...CATS.map(c => h('option', { value: c }, c)));
+
+function openNote(n) {
+  editing = n;
+  $('#dlg-title').textContent = n ? 'Editar nota' : 'Nueva nota';
+  $('#dlg-cat').value = n ? n.cat : (CATS.includes(lk.cat) ? lk.cat : CATS[0]);
+  $('#dlg-name').value = n ? n.title : '';
+  $('#dlg-text').value = n ? n.text : '';
+  $('#dlg-del').style.display = n ? '' : 'none';
+  dlg.showModal();
+  $('#dlg-name').focus();
+}
+$('#dlg-cancel').addEventListener('click', () => dlg.close());
+$('#dlg-del').addEventListener('click', () => {
+  if (editing) { likes = likes.filter(x => x.id !== editing.id); saveLikes(); }
+  dlg.close(); renderLikes();
+});
+$('#dlg-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const title = $('#dlg-name').value.trim();
+  if (!title) return;
+  const data = { cat: $('#dlg-cat').value, title, text: $('#dlg-text').value.trim() };
+  if (editing) Object.assign(editing, data);
+  else likes.push({ id: uid(), at: Date.now(), ...data });
+  saveLikes(); dlg.close(); renderLikes();
+});
+
+/* ---------- TIEMPO (AEMET OpenData) ---------- */
+const TOWNS = {
+  sgo: { name: 'Santiago', id: '15078' },
+  pueblo: { name: 'El pueblo', id: '15071' } // Porto do Son
+};
+const wx = { town: store.get('town', 'sgo'), data: {}, loading: false, error: '' };
+for (const k of Object.keys(TOWNS)) wx.data[k] = store.get('wx_' + k, null);
+
+async function aemetJson(res) {
+  let body = null;
+  try { body = JSON.parse(await readText(res)); } catch { /* sin JSON */ }
+  return body;
+}
+
+async function fetchAemet(id, key) {
+  const r1 = await http(`https://opendata.aemet.es/opendata/api/prediccion/especifica/municipio/diaria/${id}`,
+    { headers: { accept: 'application/json', api_key: key } });
+  const j1 = await aemetJson(r1);
+  const estado = j1 && j1.estado ? j1.estado : r1.status;
+  if (estado === 401 || estado === 403) throw new Error('AEMET no acepta tu clave. Revísala en Ajustes.');
+  if (estado === 429) throw new Error('AEMET dice que has pedido demasiado. Espera un minuto.');
+  if (estado === 404) throw new Error('AEMET no tiene la predicción de este municipio ahora mismo.');
+  if (estado !== 200 || !j1 || !j1.datos) throw new Error((j1 && j1.descripcion) || `AEMET respondió ${estado}.`);
+  const r2 = await http(j1.datos);
+  const j2 = await aemetJson(r2);
+  if (!Array.isArray(j2) || !j2[0] || !j2[0].prediccion) throw new Error('AEMET devolvió datos que no entiendo.');
+  return j2[0];
+}
+
+const num = v => (v === '' || v == null || isNaN(Number(v))) ? null : Number(v);
+
+function summarize(raw) {
+  return {
+    nombre: raw.nombre,
+    dias: (raw.prediccion.dia || []).slice(0, 7).map(d => {
+      const cielos = d.estadoCielo || [];
+      const c = cielos.find(x => x.periodo === '00-24' && x.descripcion)
+        || cielos.find(x => x.periodo === '12-24' && x.descripcion)
+        || cielos.find(x => x.descripcion) || {};
+      const probs = (d.probPrecipitacion || []).map(x => num(x.value)).filter(v => v != null);
+      return {
+        f: String(d.fecha).slice(0, 10),
+        max: num(d.temperatura && d.temperatura.maxima),
+        min: num(d.temperatura && d.temperatura.minima),
+        cielo: c.descripcion || '—',
+        prob: probs.length ? Math.max(...probs) : null
+      };
+    })
+  };
+}
+
+async function refreshWx(force) {
+  const key = (settings().key || '').trim();
+  if (!key) return;
+  const t = wx.town, cached = wx.data[t];
+  if (!force && cached && Date.now() - cached.at < 60 * 60000) return;
+  wx.loading = true; wx.error = '';
+  if (view === 'wx' && !showSettings) renderWx();
+  try {
+    const raw = await fetchAemet(TOWNS[t].id, key);
+    wx.data[t] = { at: Date.now(), ...summarize(raw) };
+    store.set('wx_' + t, wx.data[t]);
+  } catch (err) {
+    wx.error = err && err.message && !/fetch|abort|network/i.test(err.message)
+      ? err.message : 'No se pudo conectar con AEMET.';
+  }
+  wx.loading = false;
+  if (view === 'wx' && !showSettings) renderWx();
+}
+
+function dayName(f) {
+  const d = new Date(f + 'T12:00:00');
+  const today = day0(new Date());
+  if (sameDay(d, today)) return 'Hoy';
+  if (sameDay(d, addDays(today, 1))) return 'Mañana';
+  return `${DIAS3[d.getDay()]} ${d.getDate()}`;
+}
+const deg = v => v == null ? '–' : `${v}°`;
+
+function renderWx() {
+  setHead('Tiempo', 'Próximos 7 días · AEMET');
+  const seg = h('div', { class: 'seg' }, Object.entries(TOWNS).map(([k, t]) =>
+    h('button', { type: 'button', 'aria-pressed': wx.town === k ? 'true' : 'false', onclick: () => { wx.town = k; store.set('town', k); wx.error = ''; renderWx(); refreshWx(false); } }, t.name)));
+  const nodes = [seg];
+
+  if (!(settings().key || '').trim()) {
+    nodes.push(h('div', { class: 'note' }, 'Falta tu clave de AEMET. Ve a Ajustes (arriba a la derecha) y pégala ahí.'));
+    main.replaceChildren(...nodes);
+    return;
+  }
+  if (wx.loading) nodes.push(h('div', { class: 'muted small' }, 'Actualizando…'));
+  const data = wx.data[wx.town];
+  if (wx.error) nodes.push(h('div', { class: 'note err' }, wx.error + (data ? ' Te enseño lo último que tengo.' : '')));
+
+  if (data && data.dias.length) {
+    const hoy = data.dias[0];
+    nodes.push(h('div', { class: 'now' },
+      h('div', {}, h('div', { class: 'k' }, `Hoy · ${TOWNS[wx.town].name}`), h('div', { class: 'big' }, deg(hoy.max))),
+      h('div', { class: 'r' },
+        h('div', { class: 's' }, hoy.cielo),
+        hoy.prob != null ? h('div', { class: 'm' }, `Lluvia ${hoy.prob}%`) : null,
+        h('div', { class: 'm' }, `mín ${deg(hoy.min)} · máx ${deg(hoy.max)}`))));
+    for (const d of data.dias.slice(1)) {
+      nodes.push(h('div', { class: 'wrow' },
+        h('b', { class: 'd' }, dayName(d.f)),
+        h('span', { class: 's' }, d.cielo),
+        h('span', { class: 'p' }, d.prob != null ? `${d.prob}%` : ''),
+        h('b', { class: 't' }, `${deg(d.min)} / ${deg(d.max)}`)));
+    }
+    nodes.push(h('div', { class: 'muted small' }, `Fuente: AEMET · actualizado ${ago(data.at)}`));
+  } else if (!wx.loading && !wx.error) {
+    nodes.push(h('div', { class: 'muted' }, 'Cargando el tiempo…'));
+  }
+  nodes.push(h('button', { type: 'button', class: 'btn', disabled: wx.loading, onclick: () => refreshWx(true) }, 'Actualizar'));
+  main.replaceChildren(...nodes);
+}
+
+/* ---------- AJUSTES ---------- */
+function renderSettings() {
+  setHead('Ajustes', 'Calendario y AEMET');
+  const s = settings();
+  const ics = h('input', { type: 'url', class: 'field', id: 's-ics', value: s.ics || '', placeholder: 'https://calendar.google.com/calendar/ical/…/basic.ics', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+  const key = h('textarea', { class: 'field', id: 's-key', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'Pega aquí tu API key de AEMET' });
+  key.value = s.key || '';
+  const msg = h('div', { class: 'muted small', role: 'status' });
+  const save = () => {
+    const icsV = ics.value.trim(), keyV = key.value.replace(/\s+/g, '');
+    if (icsV && !/^(https?|webcal):\/\//i.test(icsV)) { msg.textContent = 'La dirección del calendario tiene que empezar por https://'; return; }
+    store.set('settings', { ics: icsV, key: keyV });
+    cal.error = ''; wx.error = '';
+    msg.textContent = 'Guardado.';
+    refreshCal(); refreshWx(true);
+  };
+  main.replaceChildren(
+    h('div', { class: 'form' },
+      h('label', { for: 's-ics' }, 'Dirección secreta iCal de Google Calendar'),
+      ics,
+      h('ol', { class: 'steps' },
+        h('li', {}, 'Abre Google Calendar en el navegador del ordenador.'),
+        h('li', {}, 'Ajustes → tu calendario → «Integrar el calendario».'),
+        h('li', {}, 'Copia la «Dirección secreta en formato iCal» y pégala aquí.')),
+      h('label', { for: 's-key' }, 'Clave de AEMET OpenData'),
+      key,
+      h('div', { class: 'muted small', style: 'margin-top:6px' }, 'Se pide gratis en opendata.aemet.es (te llega por email).')),
+    h('button', { type: 'button', class: 'btn primary', onclick: save }, 'Guardar'),
+    msg,
+    h('div', { class: 'note' }, 'Todo se guarda solo en este móvil. La dirección iCal da acceso de lectura a tu agenda: no la compartas.'));
+}
+
+/* ---------- arranque ---------- */
+render();

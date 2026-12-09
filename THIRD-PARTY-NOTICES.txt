@@ -1,0 +1,13 @@
+Componentes de terceros usados en TUS MIERDAS
+
+- ical.js (Mozilla Public License 2.0) - https://github.com/kewisch/ical.js
+  Se incluye sin modificar en www/js/ical.min.js.
+- Inter (SIL Open Font License 1.1) - https://rsms.me/inter/
+  Se incluye en www/fonts/ (paquete @fontsource/inter).
+- Space Grotesk (SIL Open Font License 1.1) - https://github.com/floriankarsten/space-grotesk
+  Se incluye en www/fonts/ (paquete @fontsource/space-grotesk).
+- Capacitor (MIT) - https://capacitorjs.com
+  Se descarga con npm; no se incluye su código en este repositorio.
+
+Los datos meteorologicos proceden de AEMET (https://opendata.aemet.es) y su
+uso exige citar a AEMET como autora de la informacion.

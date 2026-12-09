@@ -1,0 +1,16 @@
+{
+  "appId": "es.luis.tusmierdas",
+  "appName": "TUS MIERDAS",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    },
+    "SystemBars": {
+      "style": "LIGHT"
+    }
+  }
+}

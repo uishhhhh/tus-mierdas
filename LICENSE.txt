@@ -1,0 +1,10 @@
+TUS MIERDAS
+Copyright (c) 2026 Luis. Todos los derechos reservados.
+
+Este software y su código fuente son propiedad exclusiva de su autor.
+No se concede ninguna licencia para copiar, modificar, distribuir,
+sublicenciar ni usar este código, total o parcialmente, sin permiso
+previo y por escrito del autor.
+
+Los componentes de terceros incluidos mantienen sus propias licencias
+(ver THIRD-PARTY-NOTICES.txt) y no quedan afectados por este aviso.

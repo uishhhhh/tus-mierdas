@@ -1,0 +1,18 @@
+{
+  "name": "tus-mierdas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TUS MIERDAS - app personal de Luis",
+  "scripts": {
+    "sync": "cap sync android",
+    "open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/cli": "8.6.3",
+    "@capacitor/core": "8.6.3",
+    "@fontsource/inter": "^5.3.1",
+    "@fontsource/space-grotesk": "^5.3.1",
+    "ical.js": "^2.2.1"
+  }
+}

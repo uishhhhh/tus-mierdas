@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">TUS MIERDAS</string>
+    <string name="title_activity_main">TUS MIERDAS</string>
+    <string name="package_name">es.luis.tusmierdas</string>
+    <string name="custom_url_scheme">es.luis.tusmierdas</string>
+</resources>
