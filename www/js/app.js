@@ -499,6 +499,60 @@ function renderWx() {
 }
 
 /* ---------- AJUSTES ---------- */
+/* ---------- copia de seguridad ---------- */
+const BACKUP_KEYS = ['super', 'likes', 'settings'];
+
+function makeBackup() {
+  const data = {};
+  for (const k of BACKUP_KEYS) data[k] = store.get(k, null);
+  return JSON.stringify({ app: 'TUS MIERDAS', v: 1, fecha: new Date().toISOString(), data });
+}
+
+function restoreBackup(text) {
+  let o;
+  try { o = JSON.parse(text.trim()); } catch { throw new Error('Eso no parece una copia de seguridad: el texto está incompleto o cambiado.'); }
+  if (!o || o.app !== 'TUS MIERDAS' || !o.data || typeof o.data !== 'object') throw new Error('Esa copia no es de TUS MIERDAS.');
+  let n = 0;
+  for (const k of BACKUP_KEYS) {
+    if (o.data[k] != null) { store.set(k, o.data[k]); n++; }
+  }
+  if (!n) throw new Error('La copia está vacía.');
+  return n;
+}
+
+function backupBlock() {
+  const out = h('textarea', { class: 'field', id: 'bk-out', readonly: true, rows: '3', style: 'display:none', 'aria-label': 'Copia de seguridad' });
+  const inp = h('textarea', { class: 'field', id: 'bk-in', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'Pega aquí una copia de seguridad para restaurarla' });
+  const msg = h('div', { class: 'muted small', role: 'status' });
+  const copy = async () => {
+    const text = makeBackup();
+    out.value = text; out.style.display = 'block'; out.focus(); out.select();
+    try {
+      await navigator.clipboard.writeText(text);
+      msg.textContent = 'Copia hecha y copiada al portapapeles. Pégala en una nota o en un mensaje a ti mismo.';
+    } catch {
+      msg.textContent = 'No pude copiarla sola. El texto está seleccionado: cópialo a mano.';
+    }
+  };
+  const restore = () => {
+    try {
+      const n = restoreBackup(inp.value);
+      inp.value = '';
+      msg.textContent = 'Restaurado (' + n + ' apartados). Recargando…';
+      setTimeout(() => location.reload(), 600);
+    } catch (err) { msg.textContent = err.message; }
+  };
+  return h('div', { class: 'form', style: 'margin-top:22px' },
+    h('label', { for: 'bk-in' }, 'Copia de seguridad'),
+    h('div', { class: 'muted small' }, 'Incluye súper, «me gustan», la dirección del calendario y la clave de AEMET. Guárdala en un sitio privado.'),
+    h('button', { type: 'button', class: 'btn', onclick: copy, style: 'margin-top:8px' }, 'Copiar mi copia de seguridad'),
+    out,
+    inp,
+    h('button', { type: 'button', class: 'btn', onclick: restore, style: 'margin-top:8px' }, 'Restaurar desde el texto pegado'),
+    msg);
+}
+
+
 function renderSettings() {
   setHead('Ajustes', 'Calendario y AEMET');
   const s = settings();
@@ -527,6 +581,7 @@ function renderSettings() {
       h('div', { class: 'muted small', style: 'margin-top:6px' }, 'Se pide gratis en opendata.aemet.es (te llega por email).')),
     h('button', { type: 'button', class: 'btn primary', onclick: save }, 'Guardar'),
     msg,
+    backupBlock(),
     h('div', { class: 'note' }, 'Todo se guarda solo en este móvil. La dirección iCal da acceso de lectura a tu agenda: no la compartas.'));
 }
 
