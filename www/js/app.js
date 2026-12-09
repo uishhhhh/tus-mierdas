@@ -172,7 +172,7 @@ async function refreshCal() {
   } catch (err) {
     cal.error = err && err.message && !/fetch|abort|network/i.test(err.message)
       ? err.message
-      : 'No se pudo conectar con Google Calendar.';
+      : 'No se pudo conectar con Google Calendar. Detalle: ' + (err && (err.name + ': ' + err.message) || 'desconocido');
   }
   cal.loading = false;
   if (view === 'cal' && !showSettings) renderCal();
@@ -421,7 +421,8 @@ async function refreshWx(force) {
     store.set('wx_' + t, wx.data[t]);
   } catch (err) {
     wx.error = err && err.message && !/fetch|abort|network/i.test(err.message)
-      ? err.message : 'No se pudo conectar con AEMET.';
+      ? err.message
+      : 'No se pudo conectar con AEMET. Detalle: ' + (err && (err.name + ': ' + err.message) || 'desconocido');
   }
   wx.loading = false;
   if (view === 'wx' && !showSettings) renderWx();
