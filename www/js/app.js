@@ -410,10 +410,34 @@ $('#dlg-form').addEventListener('submit', e => {
 
 /* ---------- TIEMPO (AEMET OpenData) ---------- */
 const TOWNS = {
-  sgo: { name: 'Santiago', id: '15078' },
-  pueblo: { name: 'El pueblo', id: '15071' } // Porto do Son
+  sgo: { name: 'Santiago', id: '15078', lat: 42.8782, lon: -8.5448 },
+  pueblo: { name: 'El pueblo', id: '15071', lat: 42.7317, lon: -8.9667 } // Porto do Son
 };
-const wx = { town: store.get('town', 'sgo'), data: {}, loading: false, error: '' };
+const WMO = c => c === 0 ? 'Despejado' : c === 1 ? 'Poco nuboso' : c === 2 ? 'Intervalos nubosos' : c === 3 ? 'Cubierto'
+  : (c === 45 || c === 48) ? 'Niebla' : (c >= 51 && c <= 57) ? 'Llovizna' : (c >= 61 && c <= 67) ? 'Lluvia'
+  : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'Nieve' : (c >= 80 && c <= 82) ? 'Chubascos' : c >= 95 ? 'Tormenta' : '—';
+
+async function fetchOpenMeteo(t) {
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${t.lat}&longitude=${t.lon}`
+    + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'
+    + '&hourly=temperature_2m,precipitation_probability,weather_code&forecast_days=7&timezone=Europe%2FMadrid';
+  const r = await http(u, { headers: { accept: 'application/json' } });
+  if (r.status !== 200) throw new Error(`Open-Meteo respondió ${r.status}.`);
+  const j = JSON.parse(await readText(r));
+  if (!j || !j.daily || !j.daily.time || !j.hourly || !j.hourly.time) throw new Error('Open-Meteo devolvió datos que no entiendo.');
+  const rd = v => v == null ? null : Math.round(v);
+  const dias = j.daily.time.slice(0, 7).map((f, i) => ({
+    f, max: rd(j.daily.temperature_2m_max[i]), min: rd(j.daily.temperature_2m_min[i]),
+    cielo: WMO(j.daily.weather_code[i]), prob: rd(j.daily.precipitation_probability_max[i])
+  }));
+  const horas = {};
+  j.hourly.time.forEach((tm, i) => {
+    const f = tm.slice(0, 10);
+    (horas[f] = horas[f] || []).push({ h: tm.slice(11, 13), t: rd(j.hourly.temperature_2m[i]), p: rd(j.hourly.precipitation_probability[i]), c: WMO(j.hourly.weather_code[i]) });
+  });
+  return { dias, horas };
+}
+const wx = { town: store.get('town', 'sgo'), data: {}, loading: false, error: '', day: null };
 for (const k of Object.keys(TOWNS)) wx.data[k] = store.get('wx_' + k, null);
 
 async function aemetJson(res) {
@@ -461,19 +485,33 @@ function summarize(raw) {
 
 async function refreshWx(force) {
   const key = (settings().key || '').trim();
-  if (!key) return;
   const t = wx.town, cached = wx.data[t];
-  if (!force && cached && Date.now() - cached.at < 60 * 60000) return;
+  if (!force && cached && cached.horas && Date.now() - cached.at < 60 * 60000) return;
   wx.loading = true; wx.error = '';
   if (view === 'wx' && !showSettings) renderWx();
-  try {
-    const raw = await fetchAemet(TOWNS[t].id, key);
-    wx.data[t] = { at: Date.now(), ...summarize(raw) };
+  let aemet = null, aemetErr = '', om = null, omErr = '';
+  if (key) {
+    try { aemet = summarize(await fetchAemet(TOWNS[t].id, key)); }
+    catch (err) {
+      aemetErr = err && err.message && !/fetch|abort|network|conectar|connect|timeout|time out/i.test(err.message)
+        ? err.message
+        : 'AEMET no responde (' + (nativeHttp() ? 'nativo' : 'web') + ': ' + (err && (err.name + ': ' + err.message) || 'desconocido') + ')';
+    }
+  }
+  try { om = await fetchOpenMeteo(TOWNS[t]); }
+  catch (err) { omErr = 'Open-Meteo no responde (' + (err && (err.name + ': ' + err.message) || 'desconocido') + ')'; }
+  if (aemet || om) {
+    wx.data[t] = {
+      at: Date.now(),
+      dias: (aemet || om).dias,
+      src: aemet ? 'AEMET' : 'Open-Meteo',
+      horas: om ? om.horas : (cached && cached.horas) || null,
+      horasSrc: om ? 'Open-Meteo' : null,
+      aviso: aemet ? '' : (key ? aemetErr + '. Uso Open-Meteo.' : 'Sin clave de AEMET: uso Open-Meteo.')
+    };
     store.set('wx_' + t, wx.data[t]);
-  } catch (err) {
-    wx.error = err && err.message && !/fetch|abort|network/i.test(err.message)
-      ? err.message
-      : 'No se pudo conectar con AEMET. Detalle (' + (nativeHttp() ? 'nativo' : 'web') + '): ' + (err && (err.name + ': ' + err.message) || 'desconocido');
+  } else {
+    wx.error = [aemetErr, omErr].filter(Boolean).join(' · ') || 'No se pudo cargar el tiempo.';
   }
   wx.loading = false;
   if (view === 'wx' && !showSettings) renderWx();
@@ -486,6 +524,7 @@ function dayName(f) {
   if (sameDay(d, addDays(today, 1))) return 'Mañana';
   return `${DIAS3[d.getDay()]} ${d.getDate()}`;
 }
+const dayISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const deg = v => v == null ? '–' : `${v}°`;
 
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -515,14 +554,10 @@ function renderWx() {
     h('button', { type: 'button', 'aria-pressed': wx.town === k ? 'true' : 'false', onclick: () => { wx.town = k; store.set('town', k); wx.error = ''; renderWx(); refreshWx(false); } }, t.name)));
   const nodes = [seg];
 
-  if (!(settings().key || '').trim()) {
-    nodes.push(h('div', { class: 'note' }, 'Falta tu clave de AEMET. Ve a Ajustes (arriba a la derecha) y pégala ahí.'));
-    main.replaceChildren(...nodes);
-    return;
-  }
   if (wx.loading) nodes.push(h('div', { class: 'muted small' }, 'Actualizando…'));
   const data = wx.data[wx.town];
   if (wx.error) nodes.push(h('div', { class: 'note err' }, wx.error + (data ? ' Te enseño lo último que tengo.' : '')));
+  if (data && data.aviso) nodes.push(h('div', { class: 'note' }, data.aviso));
 
   if (data && data.dias.length) {
     const hoy = data.dias[0];
@@ -534,20 +569,30 @@ function renderWx() {
         h('div', { class: 'big' }, deg(hoy.max)),
         h('div', { class: 's' }, hoy.cielo + (hoy.prob != null ? ` · lluvia ${hoy.prob}%` : '')),
         h('div', { class: 'm' }, `mín ${deg(hoy.min)} · máx ${deg(hoy.max)} · ${TOWNS[wx.town].name}`))));
+    const selDay = data.dias.some(d => d.f === wx.day) ? wx.day : data.dias[0].f;
     const wl = h('div', { class: 'wlist' });
     data.dias.forEach((d, i) => {
       const l = d.min == null ? 0 : ((d.min - lo) / span) * 100;
       const w = d.min == null || d.max == null ? 30 : Math.max(12, ((d.max - d.min) / span) * 100);
       const fill = h('div', { class: 'fill' });
       fill.style.left = Math.min(l, 100 - w) + '%'; fill.style.width = w + '%';
-      wl.append(h('div', { class: 'wrow' + (i === 0 ? ' today' : '') },
+      wl.append(h('button', { type: 'button', class: 'wrow' + (i === 0 ? ' today' : '') + (d.f === selDay ? ' sel' : ''), 'aria-pressed': d.f === selDay ? 'true' : 'false', 'aria-label': 'Ver horas del ' + dayName(d.f), onclick: () => { wx.day = d.f; renderWx(); } },
         h('div', { class: 'd' }, i === 0 ? 'Hoy' : DIAS3[new Date(d.f + 'T12:00:00').getDay()]),
         wxIcon(d.cielo),
         h('div', { class: 'track', title: d.cielo }, fill),
         h('div', { class: 't' }, `${deg(d.min)} / ${deg(d.max)}`)));
     });
     nodes.push(wl);
-    nodes.push(h('div', { class: 'src' }, `Fuente: AEMET · actualizado ${ago(data.at)}`));
+    const hrs = data.horas && data.horas[selDay];
+    if (hrs && hrs.length) {
+      const nowH = new Date(), esHoy = selDay === dayISO(nowH);
+      const lista = esHoy ? hrs.filter(x => Number(x.h) >= nowH.getHours()) : hrs;
+      nodes.push(h('div', { class: 'divider' }, h('b', {}, `Por horas · ${dayName(selDay)}`), h('i', {})));
+      nodes.push(h('div', { class: 'hours', role: 'list' }, lista.map(x => h('div', { class: 'hr', role: 'listitem' },
+        h('div', { class: 'k' }, x.h + 'h'), wxIcon(x.c), h('b', {}, deg(x.t)), h('div', { class: 'p' }, x.p != null ? x.p + '%' : '')))));
+    }
+    nodes.push(h('div', { class: 'src' }, `Días: ${data.src || 'AEMET'}${data.horasSrc ? ' · Horas: ' + data.horasSrc : ''} · actualizado ${ago(data.at)}`));
+    if (data.src === 'Open-Meteo' || data.horasSrc) nodes.push(h('div', { class: 'src' }, 'Datos de ', h('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Open-Meteo.com'), ' (CC BY 4.0)'));
   } else if (!wx.loading && !wx.error) {
     nodes.push(h('div', { class: 'muted' }, 'Cargando el tiempo…'));
   }
