@@ -43,7 +43,30 @@ function h(tag, props, ...kids) {
   return el;
 }
 
+function nativeHttp() {
+  const C = window.Capacitor;
+  if (!C || !C.isNativePlatform || !C.isNativePlatform()) return null;
+  return (C.Plugins && C.Plugins.CapacitorHttp) || null;
+}
+
 async function http(url, opts = {}, ms = 25000) {
+  const N = nativeHttp();
+  if (N) {
+    // Peticion nativa explicita: no depende de que Capacitor parchee fetch.
+    const r = await N.request({
+      url, method: opts.method || 'GET', headers: opts.headers || {},
+      responseType: 'arraybuffer', connectTimeout: ms, readTimeout: ms
+    });
+    let bytes;
+    if (typeof r.data === 'string') {
+      const bin = atob(r.data);
+      bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    } else {
+      bytes = new TextEncoder().encode(JSON.stringify(r.data == null ? '' : r.data));
+    }
+    return new Response([204, 205, 304].includes(r.status) ? null : bytes, { status: r.status });
+  }
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), ms);
   try { return await fetch(url, { ...opts, signal: ctl.signal }); }
@@ -172,7 +195,7 @@ async function refreshCal() {
   } catch (err) {
     cal.error = err && err.message && !/fetch|abort|network/i.test(err.message)
       ? err.message
-      : 'No se pudo conectar con Google Calendar. Detalle: ' + (err && (err.name + ': ' + err.message) || 'desconocido');
+      : 'No se pudo conectar con Google Calendar. Detalle (' + (nativeHttp() ? 'nativo' : 'web') + '): ' + (err && (err.name + ': ' + err.message) || 'desconocido');
   }
   cal.loading = false;
   if (view === 'cal' && !showSettings) renderCal();
@@ -422,7 +445,7 @@ async function refreshWx(force) {
   } catch (err) {
     wx.error = err && err.message && !/fetch|abort|network/i.test(err.message)
       ? err.message
-      : 'No se pudo conectar con AEMET. Detalle: ' + (err && (err.name + ': ' + err.message) || 'desconocido');
+      : 'No se pudo conectar con AEMET. Detalle (' + (nativeHttp() ? 'nativo' : 'web') + '): ' + (err && (err.name + ': ' + err.message) || 'desconocido');
   }
   wx.loading = false;
   if (view === 'wx' && !showSettings) renderWx();
