@@ -542,9 +542,18 @@ function wxIcon(cielo) {
   if (/nub|cubierto|niebla|bruma/.test(t)) return svg('svg', a, svg('path', { d: 'M7 18h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7 9.5 4.3 4.3 0 0 0 7 18z' }));
   return svg('svg', a, svg('circle', { cx: 12, cy: 12, r: 4 }), svg('path', { d: 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4' }));
 }
-function cloudFace() {
-  const e = svg('svg', { width: 118, height: 92, viewBox: '0 0 120 90', role: 'img', 'aria-label': 'Una nube con cara de pasar de todo' });
-  e.innerHTML = '<path d="M28 70 C14 70 8 56 18 48 C16 34 30 26 42 32 C48 18 72 16 80 32 C96 28 108 44 98 56 C108 62 102 70 90 70 Z" fill="#E6EEF5" stroke="#22262E" stroke-width="3" stroke-linejoin="round"/><path d="M40 49 H52 A6 6 0 0 1 40 49 Z" fill="#FCFCFA" stroke="#22262E" stroke-width="2.5" stroke-linejoin="round"/><path d="M68 49 H80 A6 6 0 0 1 68 49 Z" fill="#FCFCFA" stroke="#22262E" stroke-width="2.5" stroke-linejoin="round"/><circle cx="46" cy="51.5" r="2.2" fill="#22262E"/><circle cx="74" cy="51.5" r="2.2" fill="#22262E"/><path d="M53 61 Q60 58 67 61" fill="none" stroke="#22262E" stroke-width="3" stroke-linecap="round"/>';
+function cloudFace(cielo) {
+  const t = (cielo || '').toLowerCase();
+  const claro = /despejado|poco nuboso|soleado/.test(t);
+  const lluvia = /lluv|llovizna|chubasc|tormenta/.test(t);
+  const e = svg('svg', { width: 118, height: 92, viewBox: '0 0 120 90', role: 'img', 'aria-label': cielo || 'Tiempo' });
+  const face = (y) => `<path d="M40 ${y} H52 A6 6 0 0 1 40 ${y} Z" fill="#FCFCFA" stroke="#22262E" stroke-width="2.5" stroke-linejoin="round"/><path d="M68 ${y} H80 A6 6 0 0 1 68 ${y} Z" fill="#FCFCFA" stroke="#22262E" stroke-width="2.5" stroke-linejoin="round"/><circle cx="46" cy="${y + 2.5}" r="2.2" fill="#22262E"/><circle cx="74" cy="${y + 2.5}" r="2.2" fill="#22262E"/><path d="M53 ${y + 12} Q60 ${y + 9} 67 ${y + 12}" fill="none" stroke="#22262E" stroke-width="3" stroke-linecap="round"/>`;
+  if (claro) {
+    e.innerHTML = '<g stroke="#22262E" stroke-width="3" stroke-linecap="round"><path d="M60 4v8M60 78v8M6 45h8M106 45h8M21 14l6 6M93 70l6 6M21 76l6-6M93 20l6-6"/></g><circle cx="60" cy="45" r="28" fill="#F6D77A" stroke="#22262E" stroke-width="3"/>' + face(41);
+  } else {
+    e.innerHTML = '<path d="M28 70 C14 70 8 56 18 48 C16 34 30 26 42 32 C48 18 72 16 80 32 C96 28 108 44 98 56 C108 62 102 70 90 70 Z" fill="#E6EEF5" stroke="#22262E" stroke-width="3" stroke-linejoin="round"/>' + face(49)
+      + (lluvia ? '<path d="M38 78l-3 8M58 78l-3 8M78 78l-3 8" stroke="#22262E" stroke-width="3" stroke-linecap="round"/>' : '');
+  }
   return e;
 }
 
@@ -564,7 +573,7 @@ function renderWx() {
     const mins = data.dias.map(d => d.min).filter(v => v != null), maxs = data.dias.map(d => d.max).filter(v => v != null);
     const lo = Math.min(...mins), hi = Math.max(...maxs), span = Math.max(1, hi - lo);
     nodes.push(h('div', { class: 'now' },
-      cloudFace(),
+      cloudFace(hoy.cielo),
       h('div', { class: 'r' },
         h('div', { class: 'big' }, deg(hoy.max)),
         h('div', { class: 's' }, hoy.cielo + (hoy.prob != null ? ` · lluvia ${hoy.prob}%` : '')),
