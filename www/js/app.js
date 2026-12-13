@@ -539,16 +539,20 @@ function wxIcon(cielo) {
   const a = { width: 26, height: 26, viewBox: '0 0 24 24', fill: 'none', stroke: '#22262E', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', role: 'img', 'aria-label': cielo || 'Tiempo' };
   if (/lluv|llovizna|chubasc|tormenta/.test(t)) return svg('svg', a, svg('path', { d: 'M7 15h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7 6.5 4.3 4.3 0 0 0 7 15z' }), svg('path', { d: 'M8 18.5l-1 2.5M12 18.5l-1 2.5M16 18.5l-1 2.5' }));
   if (/nieve/.test(t)) return svg('svg', a, svg('path', { d: 'M7 15h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7 6.5 4.3 4.3 0 0 0 7 15z' }), svg('path', { d: 'M8 19h.01M12 20h.01M16 19h.01' }));
+  if (/poco nuboso|intervalos|nubes y claros|parcial|variable/.test(t)) return svg('svg', a, svg('circle', { cx: 16, cy: 8, r: 3.2 }), svg('path', { d: 'M16 1.5v1.3M21.5 8h1.3M20 3.8l.9-.9M12 3.8l-.9-.9' }), svg('path', { d: 'M7 20h10a3.6 3.6 0 0 0 .5-7.2A5 5 0 0 0 8 12 3.9 3.9 0 0 0 7 20z' }));
   if (/nub|cubierto|niebla|bruma/.test(t)) return svg('svg', a, svg('path', { d: 'M7 18h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7 9.5 4.3 4.3 0 0 0 7 18z' }));
   return svg('svg', a, svg('circle', { cx: 12, cy: 12, r: 4 }), svg('path', { d: 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4' }));
 }
 function cloudFace(cielo) {
   const t = (cielo || '').toLowerCase();
-  const claro = /despejado|poco nuboso|soleado/.test(t);
+  const claro = /despejado|soleado/.test(t);
+  const parcial = !claro && /poco nuboso|intervalos|nubes y claros|parcial|variable/.test(t);
   const lluvia = /lluv|llovizna|chubasc|tormenta/.test(t);
   const e = svg('svg', { width: 118, height: 92, viewBox: '0 0 120 90', role: 'img', 'aria-label': cielo || 'Tiempo' });
   const face = (y) => `<path d="M40 ${y} H52 A6 6 0 0 1 40 ${y} Z" fill="#FCFCFA" stroke="#22262E" stroke-width="2.5" stroke-linejoin="round"/><path d="M68 ${y} H80 A6 6 0 0 1 68 ${y} Z" fill="#FCFCFA" stroke="#22262E" stroke-width="2.5" stroke-linejoin="round"/><circle cx="46" cy="${y + 2.5}" r="2.2" fill="#22262E"/><circle cx="74" cy="${y + 2.5}" r="2.2" fill="#22262E"/><path d="M53 ${y + 12} Q60 ${y + 9} 67 ${y + 12}" fill="none" stroke="#22262E" stroke-width="3" stroke-linecap="round"/>`;
-  if (claro) {
+  if (parcial) {
+    e.innerHTML = '<g stroke="#22262E" stroke-width="3" stroke-linecap="round"><path d="M84 3v7M112 31h7M104 11l5-5M64 11l-5-5M104 51l5 5"/></g><circle cx="86" cy="31" r="22" fill="#F6D77A" stroke="#22262E" stroke-width="3"/><path d="M24 76 C10 76 5 62 14 54 C12 41 26 34 37 40 C43 27 66 26 74 41 C89 38 100 52 91 62 C100 68 95 76 84 76 Z" fill="#E6EEF5" stroke="#22262E" stroke-width="3" stroke-linejoin="round"/>' + face(55);
+  } else if (claro) {
     e.innerHTML = '<g stroke="#22262E" stroke-width="3" stroke-linecap="round"><path d="M60 4v8M60 78v8M6 45h8M106 45h8M21 14l6 6M93 70l6 6M21 76l6-6M93 20l6-6"/></g><circle cx="60" cy="45" r="28" fill="#F6D77A" stroke="#22262E" stroke-width="3"/>' + face(41);
   } else {
     e.innerHTML = '<path d="M28 70 C14 70 8 56 18 48 C16 34 30 26 42 32 C48 18 72 16 80 32 C96 28 108 44 98 56 C108 62 102 70 90 70 Z" fill="#E6EEF5" stroke="#22262E" stroke-width="3" stroke-linejoin="round"/>' + face(49)
