@@ -1,5 +1,5 @@
 // Copia local para que la app abra sin internet. Con red, siempre pide la version nueva.
-const CACHE = 'tm-v7';
+const CACHE = 'tm-v8';
 
 self.addEventListener('install', () => self.skipWaiting());
 
