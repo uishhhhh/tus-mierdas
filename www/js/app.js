@@ -112,11 +112,12 @@ function setBubble(k) {
 }
 
 function render() {
-  document.querySelectorAll('#nav button').forEach(b => {
+  document.querySelectorAll('#nav button[data-view]').forEach(b => {
     if (!showSettings && b.dataset.view === view) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   });
-  $('#gear').setAttribute('aria-pressed', showSettings ? 'true' : 'false');
+  if (showSettings) $('#gear').setAttribute('aria-current', 'page');
+  else $('#gear').removeAttribute('aria-current');
   const vk = showSettings ? 'settings' : view;
   document.body.dataset.view = vk;
   setBubble(vk);
@@ -127,7 +128,7 @@ function render() {
   if (view === 'wx' && !wx.loading) refreshWx(false);
 }
 
-document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => {
+document.querySelectorAll('#nav button[data-view]').forEach(b => b.addEventListener('click', () => {
   view = b.dataset.view; showSettings = false; store.set('view', view); render();
 }));
 $('#gear').addEventListener('click', () => { showSettings = !showSettings; render(); });
@@ -242,12 +243,12 @@ function dayLabel(d) {
 
 function renderCal() {
   const sel = cal.sel;
-  setHead('Hoy', `${cap(MESES[sel.getMonth()])} ${sel.getFullYear()}`);
+  setHead('Hoy', `${DIAS[sel.getDay()]} ${sel.getDate()} de ${MESES[sel.getMonth()]} de ${sel.getFullYear()}`);
   const nodes = [];
 
   if (!(settings().ics || '').trim()) {
     nodes.push(h('div', { class: 'note' },
-      'Aún no has conectado tu Google Calendar. Ve a Ajustes (arriba a la derecha) y pega la dirección secreta en formato iCal.'));
+      'Aún no has conectado tu Google Calendar. Ve a Ajustes (en la barra inferior) y pega la dirección secreta en formato iCal.'));
     main.replaceChildren(...nodes);
     return;
   }
@@ -543,7 +544,7 @@ function wxKind(cielo) {
   if (/nub|cubierto|niebla|bruma/.test(t)) return 'nube';
   return 'sol';
 }
-const IND_Y = '#F2B705', IND_K = '#0B0C0D', IND_S = '#B4BAC0', IND_S2 = '#8A9097', IND_B = '#7FB2E5';
+const IND_Y = '#FFB64B', IND_K = '#181A12', IND_S = '#D99A42', IND_S2 = '#8C6335', IND_B = '#FFB64B';
 function indSun(cx, cy, r, rin, rout, w) {
   let p = '';
   for (let i = 0; i < 8; i++) {
@@ -558,7 +559,7 @@ function indFace(cx, cy) {
 }
 function indGlyph(kind, face) {
   const rain = `<path d="M12 38L10 45M24 38L22 45M36 38L34 45" stroke="${IND_B}" stroke-width="3.2" fill="none"/>`;
-  const snow = `<g fill="#ECEFF1"><rect x="9.5" y="38" width="3.5" height="3.5"/><rect x="22" y="41" width="3.5" height="3.5"/><rect x="34.5" y="38" width="3.5" height="3.5"/></g>`;
+  const snow = `<g fill="#FFB64B"><rect x="9.5" y="38" width="3.5" height="3.5"/><rect x="22" y="41" width="3.5" height="3.5"/><rect x="34.5" y="38" width="3.5" height="3.5"/></g>`;
   if (kind === 'sol') return indSun(24, 24, 10, 14, 21, 3.4) + (face ? indFace(24, 24) : '');
   if (kind === 'parcial') return indSun(33, 14, 7, 10, 14.5, 2.6) + `<g transform="translate(-1,9) scale(.9)">${IND_CLOUD}</g>` + (face ? indFace(21, 33) : '');
   const c = `<g transform="translate(0,-3)">${IND_CLOUD}</g>` + (face ? indFace(24, 27) : '');
