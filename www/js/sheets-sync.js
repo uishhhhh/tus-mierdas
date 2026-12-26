@@ -16,11 +16,11 @@ export function createSheetsSync({snapshot,apply,canApply,onStatus}) {
     const C=globalThis.Capacitor;
     const N=C?.isNativePlatform?.() && C.Plugins?.CapacitorHttp;
     if(N) {
-      const r=await N.request({url:cfg.endpoint,method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},data,responseType:'text',connectTimeout:20000,readTimeout:20000});
+      const r=await N.request({url:cfg.endpoint,method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},data,responseType:'text',connectTimeout:60000,readTimeout:60000});
       if(r.status<200||r.status>=300) throw Error('Error de conexión');
       return typeof r.data==='string'?JSON.parse(r.data):r.data;
     }
-    const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),25000);
+    const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),65000);
     try {
       const r=await fetch(cfg.endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:data,signal:ctl.signal,credentials:'omit',cache:'no-store'});
       if(!r.ok) throw Error('Error de conexión');
