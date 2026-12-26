@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+// Load the published ES modules exactly as written, without converting them.
+const d=await fs.mkdtemp(path.join(os.tmpdir(),'tm-client-'));
+await fs.writeFile(path.join(d,'package.json'),'{"type":"module"}');
+for(const f of ['sheets-sync.js','sync-merge.js']) await fs.copyFile(new URL('../www/js/'+f,import.meta.url),path.join(d,f));
+const {createSheetsSync}=await import(path.join(d,'sheets-sync.js'));
+const {tmMerge,tmEmpty}=await import(path.join(d,'sync-merge.js'));
+const mem=new Map();
+globalThis.localStorage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
+Object.defineProperty(globalThis,'navigator',{value:{onLine:true},configurable:true});
+globalThis.addEventListener=()=>{};globalThis.removeEventListener=()=>{};
+globalThis.document={addEventListener(){},removeEventListener(){},visibilityState:'visible'};
+const token='a'.repeat(64),endpoint='https://script.google.com/macros/s/test/exec';
+let remote=tmEmpty(),local={...tmEmpty(),super:[{id:'one',text:'patata',done:false}]},calls=0;
+globalThis.fetch=async (url,opts)=>{
+  assert.equal(url,endpoint);const body=JSON.parse(opts.body);assert.equal(body.token,token);
+  assert(!('settings' in body));assert(!('settings' in (body.local||{})));
+  if(body.action==='ping')return {ok:true,json:async()=>({ok:true,version:1})};
+  calls++;const r=tmMerge(body.base,body.local,remote);if(r.ok)remote=r.state;
+  return {ok:true,json:async()=>r};
+};
+const sync=createSheetsSync({snapshot:()=>local,apply:s=>{local=s;},canApply:()=>true});
+await sync.connect(endpoint,token);await sync.sync();
+assert.equal(remote.super[0].text,'patata');
+remote.super.push({id:'two',text:'Huevos',done:false});
+await sync.sync();assert(local.super.some(r=>r.id==='two'));
+navigator.onLine=false;local.super[0].done=true;await sync.sync();assert(!remote.super[0].done);
+navigator.onLine=true;await sync.sync();assert(remote.super[0].done);
+sync.disconnect();assert(local.super.length===2);sync.stop();
+assert(mem.has('tm_sync_first_backup_v1'));assert(!mem.has('tm_sync_config_v1'));
+assert(calls>=3);await fs.rm(d,{recursive:true,force:true});
+console.log('PASS: connect, first upload, read from Sheet, offline edit, reconnect, disconnect, backup');

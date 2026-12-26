@@ -1,4 +1,5 @@
 import ICAL from './ical.min.js';
+import { createSheetsSync } from './sheets-sync.js';
 
 /* ---------- utilidades ---------- */
 const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -314,7 +315,7 @@ function renderCal() {
 
 /* ---------- SÚPER ---------- */
 let superItems = store.get('super', []);
-const saveSuper = () => store.set('super', superItems);
+const saveSuper = () => { store.set('super', superItems); sheetsSync?.schedule(); };
 
 function renderSuper() {
   const done = superItems.filter(i => i.done).length;
@@ -350,7 +351,7 @@ function renderSuper() {
 /* ---------- ME GUSTAN ---------- */
 const CATS = ['Pelis', 'Libros', 'Sitios', 'Música', 'Otros'];
 let likes = store.get('likes', []);
-const saveLikes = () => store.set('likes', likes);
+const saveLikes = () => { store.set('likes', likes); sheetsSync?.schedule(); };
 const lk = { cat: 'Todo', q: '' };
 
 function renderLikes() {
@@ -696,6 +697,22 @@ function backupBlock() {
 }
 
 
+let sheetsSync;
+function syncBlock() {
+  const endpoint=h('input',{type:'url',class:'field',placeholder:'https://script.google.com/macros/s/…/exec',autocomplete:'off',spellcheck:'false'});
+  const token=h('input',{type:'password',class:'field',placeholder:'Código privado',autocomplete:'off'});
+  const msg=h('div',{class:'muted small',id:'s-sync-status',role:'status'},sheetsSync.status());
+  const connect=async()=>{try{msg.textContent='Comprobando…'; await sheetsSync.connect(endpoint.value,token.value); token.value=''; endpoint.value='';renderSettings();}catch(e){msg.textContent=e.message;}};
+  return h('div',{class:'form',style:'margin-top:22px'},
+    h('label',{},'Sincronización privada: Súper y Gustos'),
+    h('div',{class:'muted small'},'El calendario y AEMET nunca se envían. Sin conexión, las listas se mantienen en el móvil.'),
+    endpoint,token,
+    h('button',{type:'button',class:'btn',onclick:connect},'Vincular'),
+    h('button',{type:'button',class:'btn',onclick:()=>sheetsSync.sync(),disabled:!sheetsSync.isConnected()},'Sincronizar ahora'),
+    h('button',{type:'button',class:'btn',onclick:()=>{sheetsSync.disconnect();renderSettings();},disabled:!sheetsSync.isConnected()},'Desvincular (conservar listas)'),
+    msg);
+}
+
 function renderSettings() {
   setHead('Ajustes', 'Calendario y AEMET');
   const s = settings();
@@ -725,10 +742,30 @@ function renderSettings() {
     h('button', { type: 'button', class: 'btn primary', onclick: save }, 'Guardar'),
     msg,
     backupBlock(),
-    h('div', { class: 'note' }, 'Todo se guarda solo en este móvil. La dirección iCal da acceso de lectura a tu agenda: no la compartas.'));
+    syncBlock(),
+    h('div', { class: 'note' }, 'El calendario y AEMET se guardan solo en este móvil. La dirección iCal da acceso de lectura a tu agenda: no la compartas.'));
 }
 
 /* ---------- arranque ---------- */
+sheetsSync=createSheetsSync({
+  snapshot:()=>({super:superItems,likes,categories:CATS}),
+  canApply:()=>!dlg.open && !(!showSettings && ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)),
+  apply:state=>{
+    // Keep an independent pre-sync copy of only these two lists. Write both before changing the UI.
+    const previous={super:superItems,likes};
+    localStorage.setItem('tm_sync_recovery_v1',JSON.stringify(previous));
+    try {
+      localStorage.setItem('tm_super',JSON.stringify(state.super));
+      localStorage.setItem('tm_likes',JSON.stringify(state.likes));
+    } catch(e) {
+      try {localStorage.setItem('tm_super',JSON.stringify(previous.super));localStorage.setItem('tm_likes',JSON.stringify(previous.likes));}catch{}
+      throw e;
+    }
+    superItems=state.super;likes=state.likes;
+    if(!showSettings && (view==='super'||view==='likes')) render();
+  },
+  onStatus:text=>{const el=$('#s-sync-status');if(el) el.textContent=text;}
+});
 render();
 
 /* ---------- copia local para uso sin internet ---------- */
