@@ -1,7 +1,7 @@
 // Índigo. Actualizar solo la copia de esta app, sin tocar los datos tm_ del móvil.
-const CACHE = 'tm-v12-indigo';
+const CACHE = 'tm-v13-gustos';
 const ASSETS = [
-  './', 'index.html', 'css/app.css?v=12', 'js/app.js', 'js/indigo.js?v=12',
+  './', 'index.html', 'css/app.css?v=13', 'js/app.js', 'js/indigo.js?v=13',
   'fonts/inter-es.woff2', 'js/ical.min.js', 'js/sheets-sync.js', 'js/sync-merge.js'
 ];
 self.addEventListener('install', event => event.waitUntil((async () => {

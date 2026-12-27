@@ -200,8 +200,61 @@ p.date-text{padding-top:6px; margin-bottom:14px}
 .row svg:last-child{width:1.15em; height:1.15em}
 .row b{display:block; font-weight:670}
 .row small{display:block; color:var(--muted); font-size:var(--small); margin-top:4px; letter-spacing:0}
-.excerpt{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-.like,.setting{border-bottom:1px solid var(--rule)}
+.setting{border-bottom:1px solid var(--rule)}
+
+/* Gustos · dos filas visibles, el resto se desplaza bajo los filtros. */
+body[data-view=likes] #scroller{display:flex; flex-direction:column; padding-bottom:14px}
+body[data-view=likes] #head,.search,.chips{flex:none}
+body[data-view=likes] #main{display:flex; flex-direction:column; flex:1 0 0; min-height:calc(290px + 2 * var(--tap))}
+body[data-view=likes] #action{display:flex; align-items:center; gap:clamp(10px,4vw,20px)}
+.note-range{display:flex; align-items:center; gap:5px; font-size:14px; min-height:44px; color:var(--muted); font-variant-numeric:tabular-nums}
+.note-range svg{transform:rotate(90deg); color:var(--accent); stroke-width:2.2}
+.note-range.back svg{transform:rotate(-90deg)}
+.notes{
+  --gap:clamp(10px,3vw,16px);
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gap);
+  grid-auto-rows:calc((100% - var(--gap)) / 2);
+  flex:1; min-height:0; max-height:560px; scrollbar-width:none; scroll-behavior:smooth;
+}
+.notes.more{overflow-y:auto; scroll-snap-type:y mandatory}
+.notes::-webkit-scrollbar,.notes .addcard:empty{display:none}
+.notes>.muted{grid-column:1/-1}
+.like{
+  --sheet:#c8e5ff; --fold:#8bb6df;
+  position:relative; display:flex; flex-direction:column; align-items:stretch;
+  padding:clamp(10px,3.55vw,18px); padding-bottom:18px; scroll-snap-align:start;
+  text-align:left; color:#211f2a; overflow:hidden; overflow-wrap:anywhere; border-radius:3px;
+  background:linear-gradient(166deg,#ffffff22,transparent 58%,#38223708),var(--sheet);
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 17px),calc(100% - 17px) 100%,0 100%);
+}
+.like[data-kind=film]{--sheet:#ffea99; --fold:#dfb650}
+.like[data-kind=book]{--sheet:#d7ceff; --fold:#a99add}
+.like[data-kind=pin]{--sheet:#bdf1da; --fold:#7fc8ab}
+.like[data-kind=music]{--sheet:#ffc6cd; --fold:#e591a2}
+.like::after{
+  content:""; position:absolute; bottom:0; right:0; width:17px; height:17px;
+  border-top-left-radius:3px; background:var(--fold); box-shadow:-2px -2px 6px #291b3217;
+}
+.like:focus-visible{outline:2px solid #252236; outline-offset:-5px}
+.like .c{
+  display:flex; align-items:center; gap:6px; font-size:clamp(11px,3vw,13px);
+  text-transform:uppercase; font-weight:710; letter-spacing:.075em; color:#393347;
+  margin-bottom:clamp(7px,1.35vh,14px);
+}
+.like .c svg{width:1.45em; height:1.45em; stroke-width:1.9}
+.like .n,.excerpt span{display:-webkit-box; -webkit-box-orient:vertical; overflow:hidden}
+.like .n{flex:none; font-size:clamp(16px,4.8vw,22px); font-weight:780; letter-spacing:-.03em; line-height:1.16; -webkit-line-clamp:2}
+.like .n:last-child{flex:0 1 auto; -webkit-line-clamp:5}
+.excerpt{flex:1; min-height:0; overflow:hidden; color:#35313f; margin-top:7px; font-size:var(--small); line-height:1.36; white-space:pre-line}
+@media(max-height:700px){
+  .like{padding:10px 11px 14px}
+  .like .c{margin-bottom:5px; font-size:11px}
+  .like .n{font-size:16px}
+  .excerpt{margin-top:5px; line-height:18px; font-size:14px}
+  body[data-view=likes] .brand{height:42px}
+  body[data-view=likes] .title-row{margin-bottom:8px}
+  .chips{margin:2px 0 9px}
+}
 
 /* Tiempo */
 .seg button{padding-inline:10px}

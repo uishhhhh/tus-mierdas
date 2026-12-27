@@ -121,18 +121,62 @@ function shopping(count) {
   one('.right', main)?.classList.add('clear');
 }
 const categories = new Map([['Pelis', 'film'], ['Libros','book'], ['Sitios','pin'], ['Música','music']]);
-function noteRows() {
-  const add = one('.addcard button', main);
-  if (add) action.replaceChildren(iconButton(add, 'plus', 'add', 'Nueva nota'));
-  for (const row of many('.like', main)) {
-    const category = one('.c', row);
-    if (!category) continue;
-    const excerpt = one('.d', row);
-    const body = el('span', 'body', el('span', 'sr', category.textContent + '. '), one('.n', row));
-    if (excerpt) body.append(el('small', 'excerpt', excerpt.textContent));
-    row.classList.add('row');
-    row.replaceChildren(glyph(categories.get(category.textContent) || 'bookmark'), body, glyph('arrow'));
+
+// Dos columnas. Ajustar el texto al espacio que deja el título de cada pósit.
+const noteSize = new ResizeObserver(entries => {
+  for (const {target, contentRect} of entries) {
+    const lines = Math.floor(contentRect.height / parseFloat(getComputedStyle(target).lineHeight));
+    target.firstChild.style.webkitLineClamp = Math.max(1, lines);
   }
+});
+function rowStep(board) {
+  return (board.clientHeight + parseFloat(getComputedStyle(board).rowGap)) / 2;
+}
+function updateRange(board) {
+  const count = Number(board.dataset.count);
+  if (count <= 4) return;
+  const range = one('.note-range', action);
+  if (!range) return;
+  const first = 1 + 2 * Math.round(board.scrollTop / rowStep(board));
+  const end = first + 3 >= count;
+  const label = first + '–' + Math.min(first + 3, count) + ' de ' + count;
+  if (range.firstChild.textContent !== label) {
+    range.firstChild.textContent = label;
+    range.classList.toggle('back', end);
+    range.setAttribute('aria-label', label + (end ? '. Volver al principio' : '. Ver más notas'));
+  }
+}
+function noteRows() {
+  const board = one('.notes', main);
+  const add = one('.addcard button', board);
+  if (!add) return;
+  action.replaceChildren(iconButton(add, 'plus', 'add', 'Nueva nota'));
+  const cards = many('.like', board);
+  board.dataset.count = cards.length;
+  board.classList.toggle('more', cards.length > 4);
+  noteSize.disconnect();
+  for (const card of cards) {
+    const category = one('.c', card);
+    const icon = categories.get(category.textContent) || 'bookmark';
+    card.dataset.kind = icon;
+    category.prepend(glyph(icon));
+    const text = one('.d', card);
+    if (text) {
+      const excerpt = el('span', 'excerpt', el('span', '', text.textContent));
+      text.replaceWith(excerpt);
+      noteSize.observe(excerpt);
+    }
+  }
+  board.scrollTo({top: 0, behavior: 'instant'});
+  if (cards.length > 4) {
+    const range = el('button', 'note-range', el('span', ''), glyph('arrow'));
+    range.type = 'button';
+    range.onclick = () => {
+      board.scrollTo({top: range.classList.contains('back') ? 0 : board.scrollTop + 2 * rowStep(board)});
+    };
+    action.prepend(range);
+  }
+  updateRange(board);
 }
 const notesObserver = new MutationObserver(noteRows);
 function notes() {
@@ -149,7 +193,9 @@ function notes() {
   const active = one('[aria-pressed="true"]', filters);
   if (active) filters.scrollLeft = Math.max(0, active.offsetLeft - filters.offsetLeft - filters.clientWidth / 2 + active.offsetWidth / 2);
   noteRows();
-  notesObserver.observe(one('.notes', main), { childList: true });
+  const board = one('.notes', main);
+  board.addEventListener('scroll', () => updateRange(board));
+  notesObserver.observe(board, { childList: true });
 }
 
 
@@ -264,6 +310,7 @@ function settings() {
 let previous = '', timer;
 function present() {
   notesObserver.disconnect();
+  noteSize.disconnect();
   const view = document.body.dataset.view;
   if (previous !== view) {
     scroller.scrollTop = 0;
