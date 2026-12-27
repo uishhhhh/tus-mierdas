@@ -5,7 +5,6 @@ import { createSheetsSync } from './sheets-sync.js';
 const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const DIAS = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const DIAS3 = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
-const INICIALES = ['D','L','M','X','J','V','S'];
 const pad = n => String(n).padStart(2, '0');
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const day0 = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
@@ -135,13 +134,22 @@ document.querySelectorAll('#nav button[data-view]').forEach(b => b.addEventListe
 $('#gear').addEventListener('click', () => { showSettings = !showSettings; render(); });
 
 /* ---------- CALENDARIO (Google Calendar por iCal) ---------- */
-const cal = { sel: day0(new Date()), week: 0, events: null, at: 0, loading: false, error: '' };
+const cal = {
+  sel: day0(new Date()), monthly: store.get('calMode', 'day') === 'month',
+  source: null, from: 0, until: 0, events: null, at: 0, loading: false, error: ''
+};
+const monthStart = (d, offset = 0) => new Date(d.getFullYear(), d.getMonth() + offset, 1);
+const covered = (a, b) => cal.events && cal.from <= +a && cal.until >= +b;
+const calendarUrl = () => (settings().ics || '').trim().replace(/^webcal:/i, 'https:');
 
 (function loadCalCache() {
   const c = store.get('calcache', null);
   if (c && Array.isArray(c.events)) {
     cal.events = c.events.map(e => ({ ...e, s: new Date(e.s), e: new Date(e.e) }));
-    cal.at = c.at || 0;
+    // La caché anterior solo cubría parte del mes. Conservar esos días y pedir datos nuevos.
+    cal.from = c.from ?? +addDays(day0(new Date(c.at)), -14);
+    cal.until = c.until ?? +addDays(day0(new Date(c.at)), 75);
+    cal.at = c.from && c.until ? c.at : 0;
   }
 })();
 
@@ -156,17 +164,13 @@ function parseICS(text) {
     } catch { /* zona rara: se ignora */ }
   }
 
-  const winStart = addDays(day0(new Date()), -14);
-  const winEnd = addDays(day0(new Date()), 75);
   const masters = new Map();
   const exceptions = [];
-  const out = [];
 
   for (const ve of root.getAllSubcomponents('vevent')) {
-    if (ve.getFirstPropertyValue('status') === 'CANCELLED') continue;
-    const ev = new ICAL.Event(ve);
+    const ev = new ICAL.Event(ve, { exceptions: [] });
     if (ev.isRecurrenceException()) exceptions.push(ev);
-    else masters.set(ev.uid, ev);
+    else if (ve.getFirstPropertyValue('status') !== 'CANCELLED') masters.set(ev.uid, ev);
   }
   for (const ex of exceptions) {
     const m = masters.get(ex.uid);
@@ -174,11 +178,20 @@ function parseICS(text) {
     else masters.set(ex.uid + '|' + ex.recurrenceId.toString(), ex);
   }
 
+  return masters;
+}
+
+// Expandir las repeticiones por bloques de meses completos. El iCal solo vive en memoria.
+function expandCalendar(masters, anchor) {
+  const winStart = monthStart(anchor, -2);
+  const winEnd = monthStart(anchor, 4);
+  const out = [];
   const push = (item, start, end) => {
+    if (item.component.getFirstPropertyValue('status') === 'CANCELLED' || !start) return;
     const s = start.toJSDate();
     let e = end ? end.toJSDate() : s;
-    if (e <= s) e = new Date(s.getTime() + (start.isDate ? 86400000 : 0));
-    if (e < winStart || s > winEnd) return;
+    if (e <= s) e = start.isDate ? addDays(s, 1) : s;
+    if (e < winStart || s >= winEnd) return;
     out.push({ s, e, ad: !!start.isDate, t: item.summary || '(sin título)', l: item.location || '' });
   };
 
@@ -186,24 +199,29 @@ function parseICS(text) {
     try {
       if (ev.isRecurring()) {
         const it = ev.iterator();
-        for (let i = 0; i < 5000; i++) {
+        for (let i = 0; i < 20000; i++) {
           const next = it.next();
-          if (!next) break;
+          if (!next || next.toJSDate() >= winEnd) break;
           const d = ev.getOccurrenceDetails(next);
-          if (d.startDate.toJSDate() > winEnd) break;
-          push(d.item, d.startDate, d.endDate);
+          // Las excepciones con fecha propia se incluyen abajo, aunque cambien de mes.
+          if (d.item === ev || d.item.modifiesFuture()) push(d.item, d.startDate, d.endDate);
+        }
+        for (const ex of Object.values(ev.exceptions)) {
+          if (!ex.modifiesFuture() && ex.startDate) push(ex, ex.startDate, ex.endDate);
         }
       } else {
         push(ev, ev.startDate, ev.endDate);
       }
     } catch { /* un evento roto no tumba el resto */ }
   }
-  return out.sort((a, b) => a.s - b.s);
+  cal.events = out.sort((a, b) => a.s - b.s);
+  cal.from = +winStart;
+  cal.until = +winEnd;
 }
 
 async function refreshCal() {
-  const url = (settings().ics || '').trim().replace(/^webcal:/i, 'https:');
-  if (!url) return;
+  const url = calendarUrl();
+  if (!url || cal.loading) return;
   cal.loading = true; cal.error = '';
   if (view === 'cal' && !showSettings) renderCal();
   try {
@@ -211,16 +229,20 @@ async function refreshCal() {
     if (!res.ok) throw new Error(`Google respondió ${res.status}. ¿La dirección iCal sigue siendo válida?`);
     const text = await readText(res);
     if (!text.includes('BEGIN:VCALENDAR')) throw new Error('Esa dirección no devuelve un calendario iCal.');
-    cal.events = parseICS(text);
+    if (url !== calendarUrl()) return;
+    cal.source = parseICS(text);
+    expandCalendar(cal.source, cal.sel);
     cal.at = Date.now();
-    store.set('calcache', { at: cal.at, events: cal.events.map(e => ({ ...e, s: +e.s, e: +e.e })) });
+    store.set('calcache', { at: cal.at, from: cal.from, until: cal.until, events: cal.events.map(e => ({ ...e, s: +e.s, e: +e.e })) });
   } catch (err) {
     cal.error = err && err.message && !/fetch|abort|network/i.test(err.message)
       ? err.message
       : 'No se pudo conectar con Google Calendar. Detalle (' + (nativeHttp() ? 'nativo' : 'web') + '): ' + (err && (err.name + ': ' + err.message) || 'desconocido');
+  } finally {
+    cal.loading = false;
+    if (url !== calendarUrl()) { cal.error = ''; refreshCal(); }
+    else if (view === 'cal' && !showSettings) renderCal();
   }
-  cal.loading = false;
-  if (view === 'cal' && !showSettings) renderCal();
 }
 
 function durText(ev) {
@@ -242,57 +264,87 @@ function dayLabel(d) {
   return `${name} ${MESES[d.getMonth()].slice(0, 3).toUpperCase()}`;
 }
 
-function renderCal() {
-  const sel = cal.sel;
-  setHead('Hoy', `${DIAS[sel.getDay()]} ${sel.getDate()} de ${MESES[sel.getMonth()]} de ${sel.getFullYear()}`);
-  const nodes = [];
+function eventsOn(d) {
+  const end = addDays(d, 1);
+  if (!covered(d, end)) return null;
+  return cal.events.filter(e => e.s < end && (e.e > d || +e.s === +d));
+}
 
-  if (!(settings().ics || '').trim()) {
-    nodes.push(h('div', { class: 'note' },
-      'Aún no has conectado tu Google Calendar. Ve a Ajustes (en la barra inferior) y pega la dirección secreta en formato iCal.'));
-    main.replaceChildren(...nodes);
+function renderCal() {
+  const { sel, monthly } = cal;
+  const today = day0(new Date());
+  const first = monthly ? monthStart(sel) : mondayOf(sel);
+  const end = monthly ? monthStart(sel, 1) : addDays(first, 7);
+  const connected = !!calendarUrl();
+  if (cal.source && !covered(first, end)) expandCalendar(cal.source, sel);
+  if (connected && !cal.source && !covered(first, end) && !cal.loading && !cal.error) {
+    refreshCal();
     return;
   }
+  const fullDate = d => `${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`;
+  const monthLabel = `${cap(MESES[sel.getMonth()])} ${sel.getFullYear()}`;
+  setHead(monthly || !sameDay(sel, today) ? 'Agenda' : 'Hoy', fullDate(sel));
 
-  const monday = addDays(mondayOf(new Date()), cal.week * 7);
-  const sunday = addDays(monday, 6);
-  const range = monday.getMonth() === sunday.getMonth()
-    ? `${monday.getDate()} – ${sunday.getDate()} ${MESES[sunday.getMonth()].slice(0, 3)}`
-    : `${monday.getDate()} ${MESES[monday.getMonth()].slice(0, 3)} – ${sunday.getDate()} ${MESES[sunday.getMonth()].slice(0, 3)}`;
-
-  nodes.push(h('div', { class: 'weekbar' },
-    h('button', { type: 'button', 'aria-label': 'Semana anterior', onclick: () => { cal.week--; cal.sel = addDays(monday, -7 + ((cal.sel.getDay() + 6) % 7)); renderCal(); } }, '‹'),
-    h('div', { class: 'range' }, range),
-    h('button', { type: 'button', 'aria-label': 'Semana siguiente', onclick: () => { cal.week++; cal.sel = addDays(monday, 7 + ((cal.sel.getDay() + 6) % 7)); renderCal(); } }, '›'),
-    h('button', { type: 'button', onclick: () => { cal.week = 0; cal.sel = day0(new Date()); renderCal(); } }, 'Hoy')
-  ));
-
-  const today = day0(new Date());
-  const week = h('div', { class: 'week' });
-  for (let i = 0; i < 7; i++) {
-    const d = addDays(monday, i);
-    week.append(h('button', {
-      type: 'button',
-      class: 'day' + (sameDay(d, today) ? ' today' : '') + ((d.getDay() === 0 || d.getDay() === 6) ? ' we' : ''),
-      'aria-pressed': sameDay(d, sel) ? 'true' : 'false',
-      'aria-label': `${DIAS[d.getDay()]} ${d.getDate()}`,
-      onclick: () => { cal.sel = d; renderCal(); }
-    }, h('span', {}, INICIALES[d.getDay()]), h('b', {}, d.getDate())));
+  const select = d => { cal.sel = d; renderCal(); };
+  const shift = delta => {
+    if (!monthly) return select(addDays(sel, 7 * delta));
+    const last = addDays(monthStart(sel, delta + 1), -1).getDate();
+    select(addDays(monthStart(sel, delta), Math.min(sel.getDate(), last) - 1));
+  };
+  const modeButton = (label, month) => h('button', {
+    type: 'button', 'aria-pressed': String(monthly === month),
+    onclick: () => {
+      if (cal.monthly === month) return;
+      cal.monthly = month;
+      store.set('calMode', month ? 'month' : 'day');
+      renderCal();
+    }
+  }, label);
+  const period = monthly ? 'Mes' : 'Semana';
+  const modes = h('div', { class: 'cal-modes', role: 'group', 'aria-label': 'Vista del calendario' },
+    modeButton('Día', false), modeButton('Mes', true));
+  const bar = h('div', { class: 'weekbar' },
+    h('button', { type: 'button', 'aria-label': period + ' anterior', onclick: () => shift(-1) }, '‹'),
+    h('div', { class: 'range', 'aria-live': 'polite' }, monthLabel),
+    h('button', { type: 'button', 'aria-label': period + ' siguiente', onclick: () => shift(1) }, '›'),
+    h('button', { type: 'button', onclick: () => select(day0(new Date())) }, 'Hoy'));
+  const grid = h('div', { class: monthly ? 'month-grid' : 'week', role: 'group',
+    'aria-label': monthly ? monthLabel : 'Semana' });
+  if (monthly) {
+    for (let i = 1; i <= 7; i++) grid.append(h('span', { 'aria-hidden': 'true' }, DIAS3[i % 7]));
   }
-  nodes.push(week);
-
+  for (let d = first; d < end; d = addDays(d, 1)) {
+    const current = sameDay(d, today);
+    const count = monthly && connected ? eventsOn(d)?.length : null;
+    const summary = count == null ? '' : count === 1 ? ', 1 cita' : `, ${count} citas`;
+    const button = h('button', {
+      type: 'button', class: (monthly ? 'month-day' : 'day') + (current ? ' today' : ''),
+      'aria-pressed': String(sameDay(d, sel)), 'aria-current': current ? 'date' : null,
+      'aria-label': fullDate(d) + summary, onclick: () => select(d)
+    }, monthly ? null : h('span', {}, DIAS3[d.getDay()]), h('b', {}, d.getDate()));
+    if (monthly) {
+      if (d === first) button.style.gridColumnStart = (d.getDay() + 6) % 7 + 1;
+      const markers = h('span', { class: 'markers', 'aria-hidden': 'true' });
+      for (let i = 0; i < Math.min(3, count); i++) markers.append(h('i'));
+      button.append(markers);
+    }
+    grid.append(button);
+  }
+  const nodes = [modes, bar, grid];
+  if (!connected) {
+    main.replaceChildren(...nodes, h('div', { class: 'cal-setup' }));
+    return;
+  }
   if (cal.loading) nodes.push(h('div', { class: 'muted small' }, 'Actualizando…'));
-  if (cal.error) nodes.push(h('div', { class: 'note err' }, cal.error + (cal.events ? ' Te enseño lo último que descargué.' : '')));
+  if (cal.error) nodes.push(h('div', { class: 'note err' }, cal.error + (covered(first, end) ? ' Te enseño lo último que descargué.' : ' No hay datos completos para estas fechas.')));
 
   nodes.push(h('div', { class: 'divider' }, h('b', {}, dayLabel(sel)), h('i', {})));
 
-  if (!cal.events) {
-    if (!cal.loading && !cal.error) nodes.push(h('div', { class: 'muted' }, 'Cargando tu calendario…'));
+  const list = eventsOn(sel);
+  if (!list) {
+    if (!cal.loading && !cal.error) nodes.push(h('div', { class: 'muted' }, 'Sin datos para esta fecha.'));
   } else {
-    const a = day0(sel), b = addDays(a, 1);
-    const list = cal.events
-      .filter(e => e.s < b && e.e > a)
-      .sort((x, y) => (y.ad - x.ad) || (x.s - y.s));
+    list.sort((x, y) => (y.ad - x.ad) || (x.s - y.s));
     if (!list.length) nodes.push(h('div', { class: 'muted' }, 'Nada este día. Disfrútalo mientras dure.'));
     const nowD = new Date();
     const isToday = sameDay(sel, nowD);
@@ -723,6 +775,10 @@ function renderSettings() {
   const save = () => {
     const icsV = ics.value.trim(), keyV = key.value.replace(/\s+/g, '');
     if (icsV && !/^(https?|webcal):\/\//i.test(icsV)) { msg.textContent = 'La dirección del calendario tiene que empezar por https://'; return; }
+    if (icsV !== (s.ics || '').trim()) {
+      Object.assign(cal, { events: null, source: null, from: 0, until: 0, at: 0 });
+      store.set('calcache', null);
+    }
     store.set('settings', { ics: icsV, key: keyV });
     cal.error = ''; wx.error = '';
     msg.textContent = 'Guardado.';

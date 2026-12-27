@@ -61,8 +61,26 @@ function calendar(date) {
   const label = date.charAt(0).toUpperCase() + date.slice(1);
   const short = label.replace(' de ' + now.getFullYear(), '').replace(/^(\S+) /, '$1, ');
   const bar = one('.weekbar', main);
-  if (!bar) {
-    subtitle.append(el('p', 'date-text', short));
+  const monthly = !!one('.month-grid', main);
+  action.append(one('.cal-modes', main));
+  moveRefresh();
+  const [prev, range, next, today] = bar.children;
+  const period = monthly ? 'Mes' : 'Semana';
+  if (monthly) {
+    today.className = 'back-today';
+  } else {
+    today.className = 'date-text';
+    today.textContent = short;
+    today.setAttribute('aria-label', label + '. Volver a hoy');
+  }
+  today.title = 'Volver a hoy';
+  const dateBar = el('div', 'date-bar', today, iconButton(prev, 'left', 'icon-btn', period + ' anterior'),
+    iconButton(next, 'right', 'icon-btn', period + ' siguiente'));
+  if (monthly) dateBar.prepend(range);
+  subtitle.append(dateBar);
+  bar.remove();
+  const setup = one('.cal-setup', main);
+  if (setup) {
     const connect = el('button', 'connect-cal',
       el('span', '', el('small', '', 'Google Calendar'), 'Conectar calendario'), glyph('calendar'));
     connect.type = 'button';
@@ -73,33 +91,26 @@ function calendar(date) {
         if (section) section.open = true;
       });
     });
-    main.replaceChildren(connect, el('p', 'muted', 'Añade la dirección iCal en Ajustes para ver aquí tus citas.'));
+    setup.append(connect, el('p', 'muted', 'Añade la dirección iCal en Ajustes para ver aquí tus citas.'));
     return;
-  }
-  moveRefresh();
-  const [prev, , next, today] = bar.children;
-  today.className = 'date-text';
-  today.textContent = short;
-  today.setAttribute('aria-label', label + '. Volver a hoy');
-  today.title = 'Volver a hoy';
-  subtitle.append(el('div', 'date-bar', today, iconButton(prev, 'left', 'icon-btn', 'Semana anterior'),
-    iconButton(next, 'right', 'icon-btn', 'Semana siguiente')));
-  bar.remove();
-  for (const day of many('.day', main)) {
-    one('span', day).textContent = day.getAttribute('aria-label').slice(0, 3);
   }
   const divider = one('.divider', main);
   if (!divider) return;
   const rows = many('.ev', main);
   const current = one('.ev.next', main);
-  const selected = one('.day[aria-pressed="true"]', main);
+  const selected = one('.day[aria-pressed="true"], .month-day[aria-pressed="true"]', main);
   const [dd,,month,,year] = date.split(' ').slice(1);
   const selectedDate = new Date(Number(year), ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'].indexOf(month), Number(dd));
   const isFuture = selectedDate > now;
   const nextRow = current || (isFuture && rows.find(row => one('time', row).textContent.includes(':')));
-  const heading = el('h2', 'agenda-title', selected?.classList.contains('today') ? 'Agenda' : divider.textContent);
+  const heading = el('h2', 'agenda-title', monthly ? short : selected?.classList.contains('today') ? 'Agenda' : divider.textContent);
+  if (monthly) {
+    heading.classList.add('month-heading');
+    heading.setAttribute('aria-live', 'polite');
+    if (rows.length) heading.append(el('span', '', rows.length === 1 ? '1 cita' : rows.length + ' citas'));
+  }
   const list = el('div', 'agenda');
-  if (nextRow) divider.before(featured(nextRow, !current));
+  if (!monthly && nextRow) divider.before(featured(nextRow, !current));
   divider.replaceWith(heading, list);
   for (const row of rows) {
     const meta = one('.m', row);
@@ -302,7 +313,7 @@ function settings() {
     });
     if (settingsOpen === section.id) section.open = true;
   }
-  main.replaceChildren(...sections, el('p', 'src edition', 'Índigo · Edición web 12'));
+  main.replaceChildren(...sections, el('p', 'src edition', 'Índigo · Edición web 14'));
 }
 
 // Cada vista nativa sustituye el título al terminar su ciclo de renderizado.
@@ -318,6 +329,7 @@ function present() {
     settingsOpen = '';
   }
   previous = view;
+  one('#title').classList.toggle('agenda-view', view === 'cal' && one('#title').textContent === 'Agenda');
   const info = subtitle.textContent;
   action.replaceChildren();
   subtitle.replaceChildren();

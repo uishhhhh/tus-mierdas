@@ -1,7 +1,7 @@
 // Índigo. Actualizar solo la copia de esta app, sin tocar los datos tm_ del móvil.
-const CACHE = 'tm-v13-gustos';
+const CACHE = 'tm-v14-calendario';
 const ASSETS = [
-  './', 'index.html', 'css/app.css?v=13', 'js/app.js', 'js/indigo.js?v=13',
+  './', 'index.html', 'css/app.css?v=14', 'js/app.js?v=14', 'js/indigo.js?v=14',
   'fonts/inter-es.woff2', 'js/ical.min.js', 'js/sheets-sync.js', 'js/sync-merge.js'
 ];
 self.addEventListener('install', event => event.waitUntil((async () => {
