@@ -6,6 +6,8 @@ Componentes de terceros usados en TUS MIERDAS
   Se incluyen en www/fonts/ (paquetes @fontsource/bricolage-grotesque, @fontsource/dm-sans, @fontsource/instrument-serif).
 - Barlow Condensed e IBM Plex Mono (SIL Open Font License 1.1)
   Se incluyen en www/fonts/ (paquetes @fontsource/barlow-condensed y @fontsource/ibm-plex-mono).
+- Inter Variable (SIL Open Font License 1.1)
+  Subconjunto latino local en www/fonts/inter-es.woff2. Licencia en www/fonts/Inter-OFL.txt.
 - Capacitor (MIT) - https://capacitorjs.com
   Se descarga con npm; no se incluye su código en este repositorio.
 

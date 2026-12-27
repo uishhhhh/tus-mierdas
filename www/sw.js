@@ -1,33 +1,46 @@
-// Copia local para que la app abra sin internet. Con red, siempre pide la version nueva.
-const CACHE = 'tm-v11-terminal-sync';
+// Índigo. Actualizar solo la copia de esta app, sin tocar los datos tm_ del móvil.
+const CACHE = 'tm-v12-indigo';
+const ASSETS = [
+  './', 'index.html', 'css/app.css?v=12', 'js/app.js', 'js/indigo.js?v=12',
+  'fonts/inter-es.woff2', 'js/ical.min.js', 'js/sheets-sync.js', 'js/sync-merge.js'
+];
+self.addEventListener('install', event => event.waitUntil((async () => {
+  const cache = await caches.open(CACHE);
+  await cache.addAll(ASSETS.map(path => new Request(new URL(path, self.registration.scope), { cache: 'reload' })));
+  await self.skipWaiting();
+})()));
 
-self.addEventListener('install', () => self.skipWaiting());
-
-self.addEventListener('activate', e => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  for (const key of await caches.keys()) {
+    if (key !== CACHE && /^tm-v\d+(?:-|$)/.test(key)) await caches.delete(key);
+  }
   await self.clients.claim();
 })()));
 
-self.addEventListener('fetch', e => {
-  const r = e.request;
-  if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
-  e.respondWith((async () => {
-    const c = await caches.open(CACHE);
+self.addEventListener('fetch', event => {
+  const r = event.request;
+  if (r.method !== 'GET' || !r.url.startsWith(self.registration.scope)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    let timer;
     try {
       const res = await Promise.race([
         fetch(r, { cache: 'no-cache' }),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('lento')), 4000))
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('lento')), 4000); })
       ]);
-      if (res && res.ok) c.put(r, res.clone());
-      return res;
-    } catch (err) {
-      const hit = await c.match(r);
+      if (res.ok) {
+        try { await cache.put(r, res.clone()); } catch { /* La respuesta de red sigue siendo válida. */ }
+        return res;
+      }
+      return (await cache.match(r)) || res;
+    } catch {
+      const hit = await cache.match(r);
       if (hit) return hit;
       if (r.mode === 'navigate') {
-        const idx = (await c.match('index.html')) || (await c.match('./'));
-        if (idx) return idx;
+        const index = (await cache.match('./')) || (await cache.match('index.html'));
+        if (index) return index;
       }
       return Response.error();
-    }
+    } finally { clearTimeout(timer); }
   })());
 });

@@ -2,89 +2,112 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#181A12">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#101016">
 <meta name="color-scheme" content="dark">
 <title>TUS MIERDAS</title>
-<link rel="stylesheet" href="css/app.css">
+<link rel="preload" href="fonts/inter-es.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css?v=12">
 <script>try{if(sessionStorage.getItem('tm_in')==='1')document.documentElement.className='no-cover'}catch(e){}</script>
 </head>
 <body>
+<svg aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <symbol id="mascot" viewBox="0 0 64 60">
+    <path fill-rule="evenodd" d="M31 2C40 1 50 9 44 19C53 18 58 26 54 34C66 37 66 54 54 57Q49 59 32 59T10 57C-2 54-2 37 11 33Q6 19 21 16C30 15 36 11 31 2ZM22 40a3.7 4.4 0 1 0 7.4 0a3.7 4.4 0 1 0-7.4 0ZM36 40a3.7 4.4 0 1 0 7.4 0a3.7 4.4 0 1 0-7.4 0Z"/>
+  </symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="reload" viewBox="0 0 24 24"><path d="M21.5 9.5a9.3 9.3 0 1 0-.8 7M22.8 5l-1.3 4.5-4.6-.9"/></symbol>
+  <symbol id="calendar" viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="17" rx="1.5"/><path d="M7.5 2v5m9-5v5M3 10h18"/></symbol>
+  <symbol id="cart" viewBox="0 0 24 24"><path d="M1 3h3.5L8 16h11.3L22 6H5.4"/><circle cx="9.5" cy="20" r="1.25"/><circle cx="18" cy="20" r="1.25"/></symbol>
+  <symbol id="bookmark" viewBox="0 0 24 24"><path d="M5 21V3h14v18l-7-4.7z"/></symbol>
+  <symbol id="cloud" viewBox="0 0 24 24"><path d="M6.5 19a4.7 4.7 0 1 1-.7-9.35 6.4 6.4 0 0 1 12.35 1A4.2 4.2 0 1 1 18 19Z"/></symbol>
+  <symbol id="cog" viewBox="0 0 24 24">
+    <path d="m10 2.3 3.8-.1.8 2.5 1.8.8 2.4-1.1 2.5 2.8-1.2 2.2.6 1.8 2.2.9-.5 3.7-2.5.4-1.1 1.4.6 2.5-3.1 1.9-2-1.7-1.9.4-1.3 2-3.5-1.1-.1-2.5-1.6-1.3-2.4.2-1.6-3.4 1.9-1.6-.1-1.9L2 9.4l1.5-3.5 2.5.4L7.6 5l.2-2.4Z" transform="translate(-.3 -.5) scale(1.02)"/>
+    <circle cx="12" cy="12" r="3.3"/>
+  </symbol>
+  <symbol id="layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zm0 5 10 5 10-5M2 17l10 5 10-5"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="film" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx=".7"/><path d="M5.5 4v16m13-16v16M2 12h20M2 8h3.5M2 16h3.5M18.5 8H22m-3.5 8H22"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M1.5 5q5-4 10.5 0 5.5-4 10.5 0v15q-5-4-10.5 0-5.5-4-10.5 0zM12 5v15"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 4-5.1 9.1-8 12C9.1 19.1 4 14 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3.2"/></symbol>
+  <symbol id="pool" viewBox="0 0 120 112">
+    <path d="M34 73V16a11 11 0 1 1 22 0M82 73V16a11 11 0 1 1 22 0M34 35h48M34 57h48"/>
+    <path d="M3 83q11.4-7 22.8 0t22.8 0 22.8 0 22.8 0 22.8 0M3 102q11.4-7 22.8 0t22.8 0 22.8 0 22.8 0 22.8 0"/>
+  </symbol>
+  <symbol id="sky-mixed" viewBox="0 0 48 36">
+    <path d="M24.1 15a8.6 8.6 0 1 1 10.8 9.7M32.5 2v4m9.7 1-3 3m4.2 6H47m-6 7 3 3M22 5l3 3"/>
+    <path d="M9 34a6.6 6.6 0 1 1-.7-13.2A9.2 9.2 0 0 1 26 19.5 7.5 7.5 0 1 1 29.5 34Z"/>
+  </symbol>
+  <symbol id="sky-cloud" viewBox="0 0 48 36"><path d="M12 31a7.8 7.8 0 1 1-.7-15.6A11 11 0 0 1 32.8 14 8.6 8.6 0 1 1 35.5 31Z"/></symbol>
+  <symbol id="sky-sun" viewBox="0 0 48 36"><circle cx="24" cy="18" r="9"/><path d="M24 1v4m0 26v4M7 18h4m26 0h4M12 6l3 3m18 18 3 3M12 30l3-3M33 9l3-3"/></symbol>
+  <symbol id="sky-rain" viewBox="0 0 48 36"><path d="M11 24a6.6 6.6 0 0 1-.5-13 10.8 10.8 0 0 1 20.7-1 7.5 7.5 0 1 1 3.3 14ZM17 28l-3 5m11-5-3 5m11-5-3 5"/></symbol>
+  <symbol id="sky-snow" viewBox="0 0 48 36"><path d="M24 2v32M10 10l28 16M10 26l28-16M20 5l4 4 4-4M20 31l4-4 4 4M11 15l6-1-2-6m18 20-2-6 6-1M11 21l6 1-2 6m18-20-2 6 6 1"/></symbol>
+  <symbol id="sky-fog" viewBox="0 0 48 36"><path d="M6 9h30M12 18h30M6 27h30"/></symbol>
+  <symbol id="sky-storm" viewBox="0 0 48 36"><path d="M15 23h-4a6.6 6.6 0 1 1-.5-13 10.8 10.8 0 0 1 20.7-1 7.5 7.5 0 1 1 3.3 14h-3M25 14l-7 11h9l-6 10"/></symbol>
+  <symbol id="sky-unknown" viewBox="0 0 48 36"><path d="M16 18h16"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" stroke-width="2.8"/></symbol>
+  <symbol id="music" viewBox="0 0 24 24"><path d="M8 17V5l13-3v12M8 9l13-3"/><ellipse cx="5" cy="18" rx="3.2" ry="3"/><ellipse cx="18" cy="15" rx="3.2" ry="3"/></symbol>
+  <symbol id="sync" viewBox="0 0 24 24"><path d="m16 2 5 5-5 5m5-5H8a5 5 0 0 0-5 5m5 10-5-5 5-5m-5 5h13a5 5 0 0 0 5-5"/></symbol>
+  <symbol id="left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="meal" viewBox="0 0 24 24"><path d="M4 2v6a3 3 0 0 0 6 0V2M7 2v20M19 22V2c-3 1-4 6-4 11h4"/></symbol>
+  <symbol id="work" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="15" rx="2"/><path d="M8 6V3h8v3M2 12h20m-10-1v3"/></symbol>
+</defs>
+</svg>
 <div id="cover" role="dialog" aria-modal="true" aria-label="TUS MIERDAS">
-  <div class="cv-brand">TUS MIERDAS / 1984</div>
-  <div class="cv-circle">
-    <svg width="206" height="206" viewBox="0 0 16 16" role="img" aria-label="La mierdecita, mascota de la app" shape-rendering="crispEdges">
-      <path d="M8 1h2v2h1v2h1v2h1v3h1v2h1v3H1v-3h1v-2h1V7h2V5h2V3h1Z" fill="#FFB64B"/>
-      <path d="M5 6h7v1H5zM3 10h10v1H3zM2 14h12v1H2z" fill="#8C6335"/>
-      <path d="M4 8h8v3H4z" fill="#181A12"/>
-      <path d="M5 9h2v1H5zM9 9h2v1H9z" fill="#FFDA8F"/>
-      <path d="M3 12h1v1H3zM5 12h1v1H5zM7 12h1v1H7zM9 12h1v1H9zM11 12h1v1h-1zM13 12h1v1h-1z" fill="#181A12"/>
-    </svg>
+  <div class="cover-brand">
+    <svg class="mascot" aria-hidden="true"><use href="#mascot"/></svg>
+    <strong>TUS MIERDAS</strong>
+    <span>Todo lo tuyo en un sitio.<br>Nadie más lo quiere.</span>
   </div>
-  <div class="cv-text">
-    <div class="cv-title">TUS<br>MIERDAS<span class="cursor" aria-hidden="true">_</span></div>
-    <div class="cv-sub">todo lo tuyo en un sitio.<br>nadie más lo quiere.</div>
-  </div>
-  <button type="button" id="cover-go" class="cv-btn">Entrar</button>
+  <button type="button" class="btn primary" id="cover-go">Entrar <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+  <noscript>Activa JavaScript para entrar en la aplicación.</noscript>
 </div>
 <div id="app">
-  <header id="head">
-    <div class="brand"><strong>TUS MIERDAS<span class="cursor" aria-hidden="true">_</span></strong><span>1984</span></div>
-    <div class="mascot-row">
-      <svg class="mascot" width="58" height="58" viewBox="0 0 16 16" role="img" aria-label="La mierdecita, mascota de la app" shape-rendering="crispEdges">
-      <path d="M8 1h2v2h1v2h1v2h1v3h1v2h1v3H1v-3h1v-2h1V7h2V5h2V3h1Z" fill="#FFB64B"/>
-      <path d="M5 6h7v1H5zM3 10h10v1H3zM2 14h12v1H2z" fill="#8C6335"/>
-      <path d="M4 8h8v3H4z" fill="#181A12"/>
-      <path d="M5 9h2v1H5zM9 9h2v1H9z" fill="#FFDA8F"/>
-      <path d="M3 12h1v1H3zM5 12h1v1H5zM7 12h1v1H7zM9 12h1v1H9zM11 12h1v1h-1zM13 12h1v1h-1z" fill="#181A12"/>
-    </svg>
-      <div class="bubble"><span class="tail" aria-hidden="true"></span><p id="bubble"></p></div>
-    </div>
-    <div class="title-row">
-      <div class="head-text">
-        <h1 id="title"><span>Hoy</span></h1>
-        <p id="sub"></p>
+  <div id="scroller">
+    <header id="head">
+      <button type="button" class="brand" id="brand" aria-label="TUS MIERDAS. Mostrar frase de la mascota">
+        <svg class="mascot" aria-hidden="true"><use href="#mascot"/></svg>TUS MIERDAS
+      </button>
+      <span id="bubble" hidden></span>
+      <div class="title-row">
+        <h1 id="title" tabindex="-1">Hoy</h1>
+        <div id="action"></div>
       </div>
-    </div>
-  </header>
-  <main id="main"></main>
+      <div id="sub"></div>
+    </header>
+    <main id="main"></main>
+  </div>
   <nav id="nav" aria-label="Secciones">
-    <button type="button" data-view="cal">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>
-      <span>Hoy</span></button>
-    <button type="button" data-view="super">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h3l2.4 11h9.6l2-8H7"/><circle cx="10" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/></svg>
-      <span>Súper</span></button>
-    <button type="button" data-view="likes">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
-      <span>Gustos</span></button>
-    <button type="button" data-view="wx">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7 9.5 4.3 4.3 0 0 0 7 18z"/></svg>
-      <span>Tiempo</span></button>
-    <button type="button" id="gear" aria-label="Ajustes">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/><path stroke-width="3.5" d="M8 3v6M16 9v6M10 15v6"/></svg>
-      <span>Ajustes</span></button>
+    <button type="button" data-view="cal"><svg aria-hidden="true"><use href="#calendar"/></svg><span>Hoy</span></button>
+    <button type="button" data-view="super"><svg aria-hidden="true"><use href="#cart"/></svg><span>Súper</span></button>
+    <button type="button" data-view="likes"><svg aria-hidden="true"><use href="#bookmark"/></svg><span>Gustos</span></button>
+    <button type="button" data-view="wx"><svg aria-hidden="true"><use href="#cloud"/></svg><span>Tiempo</span></button>
+    <button type="button" id="gear" aria-label="Ajustes"><svg aria-hidden="true"><use href="#cog"/></svg><span>Ajustes</span></button>
   </nav>
+  <div id="notice" role="status" aria-live="polite"></div>
 </div>
-
-<dialog id="dlg">
+<dialog id="dlg" aria-labelledby="dlg-title">
   <form method="dialog" id="dlg-form">
     <h2 id="dlg-title">Nueva nota</h2>
     <label for="dlg-cat">Categoría</label>
-    <select id="dlg-cat"></select>
+    <select id="dlg-cat" class="field"></select>
     <label for="dlg-name">Título</label>
-    <input id="dlg-name" type="text" autocomplete="off" required>
+    <input id="dlg-name" class="field" type="text" autocomplete="off" required>
     <label for="dlg-text">Nota</label>
-    <textarea id="dlg-text" rows="4"></textarea>
+    <textarea id="dlg-text" class="field" rows="4"></textarea>
     <div class="dlg-actions">
       <button type="button" id="dlg-del" class="btn ghost">Borrar</button>
-      <span class="grow"></span>
       <button type="button" id="dlg-cancel" class="btn ghost">Cancelar</button>
       <button type="submit" class="btn primary">Guardar</button>
     </div>
   </form>
 </dialog>
-
 <script type="module" src="js/app.js"></script>
+<script type="module" src="js/indigo.js?v=12"></script>
 </body>
 </html>
